@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lodestar City</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="Lodestar City, an open-world 3D game in a small, colourful island town full of anime-style people. Drive cars, buses, a monster truck, a tuk-tuk, motorbike, scooter, quad bike or bicycle, give people a lift and follow the route on the map, set pins, climb buildings and trees, do front and back flips, punch, kick, sit, crawl and nap. Townspeople of every size and age run, cry, fight back or call a crowd; there are shopkeepers, police, original heroes and very suspicious bushes. Original vehicles, town and characters; keyboard, mouse, touch and gamepad.">
+<meta name="theme-color" content="#1b2333">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.min.js","three/addons/libs/meshopt_decoder.module.js":"./lib/meshopt_decoder.module.js"}}</script>
+</head>
+<body class="boot">
+<canvas id="view" tabindex="0" aria-label="The town of Lodestar City"></canvas>
+<div id="look" aria-hidden="true"></div>
+<div id="over" aria-hidden="true"></div>
+<div id="lines" aria-hidden="true" hidden></div>
+<div id="hud" hidden>
+  <div class="sign place" id="place"><b></b></div>
+  <div id="score"><span id="cash"><i class="coin"></i><b>0</b></span><span class="odo" id="odo"></span><span id="chain"></span></div>
+  <nav id="tools" aria-label="Game">
+    <button type="button" data-do="pause" title="Pause and list of things to try (P)"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg><span class="sr">Pause</span></button>
+    <button type="button" data-do="map" class="mapb" title="Map (M)"><svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></svg><span class="sr">Map</span></button>
+    <button type="button" data-do="cam" title="Change view (C)"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg><span class="sr">Change view</span></button>
+    <button type="button" data-do="time" title="Skip ahead a few hours (T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><span class="sr">Skip ahead a few hours</span></button>
+    <button type="button" data-do="mute" id="mute" title="Sound (U)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.6L12 18.5v-13L7.6 9.5z"/><path class="w" d="M15.4 9a4.4 4.4 0 0 1 0 6M17.9 6.6a8 8 0 0 1 0 10.8"/><path class="x" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg><span class="sr">Sound</span></button>
+  </nav>
+  <div id="turn" class="sign" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ar" d="M17 43V25q0-8 8-8h9"/><path class="as" d="M4 17h30"/><path class="ub" d="M34 43V20a10 10 0 0 0-20 0v9"/><path class="uh" d="M4 27h20L14 41z"/><path class="ah" d="M31 6l13 11-13 11z"/><path class="fl" d="M13 44V7m0 1h23l-6 7 6 7H13"/></svg><div><b id="tdist"></b><span id="tword"></span></div><small id="tleft"></small></div>
+  <div id="fare" hidden><b id="fname"></b><span>to <em id="fto"></em></span><div class="st"><span id="fstars" role="img"><i></i><i></i><i></i><i></i><i></i></span><span id="fmood"></span></div><div class="pay"><i class="coin"></i><b id="fcash"></b><button type="button" id="letout">Let out <kbd>X</kbd></button></div></div>
+  <button type="button" id="mapbox" aria-label="Open the map"><canvas id="map" width="380" height="380"></canvas><span id="clock"></span></button>
+  <div id="dash" hidden><svg viewBox="0 0 200 120" aria-hidden="true"><path class="bg" d="M22 106a82 82 0 1 1 156 0"/><path class="rev" d="M22 106a82 82 0 1 1 156 0" pathLength="100"/></svg><b id="kmh">0</b><i>km/h</i><em id="car"></em><s id="gear"></s></div>
+  <div id="goal" hidden><b></b></div>
+  <div id="low"><div id="boosts" hidden></div><div id="life" role="img" hidden><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="shop" hidden><h3></h3><div id="goods"></div></div>
+    <div id="prompt" hidden><kbd></kbd><span></span></div></div>
+  <div id="toasts" role="status"></div>
+</div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <div class="pads drive"><button type="button" data-hold="horn" class="s">Horn</button><button type="button" data-hold="hb" class="s">Drift</button><button type="button" data-hold="brake" class="ped">Brake</button><button type="button" data-hold="gas" class="ped go">Gas</button></div>
+  <div class="pads foot"><button type="button" data-tap="sit" class="s">Sit</button><button type="button" data-tap="lie" class="s">Lie</button><button type="button" data-tap="flip" class="s">Flip</button><button type="button" data-tap="kick" class="ped">Kick</button><button type="button" data-tap="punch" class="ped">Punch</button><button type="button" data-hold="jump" class="ped go">Jump</button></div>
+  <button type="button" id="act" class="act">Get in</button>
+</div>
+<section id="atlas" class="panel" hidden role="dialog" aria-modal="true" aria-label="Map">
+  <canvas id="chart" tabindex="0" aria-label="Map of the town. Arrow keys move it, plus and minus zoom"></canvas>
+  <header><h2>Map</h2><p id="maptext"></p><button type="button" class="chip" id="unpin" hidden>Remove pin</button><button type="button" class="big sm" id="mapclose">Close</button></header>
+  <div id="zoom"><button type="button" class="sq" id="zin" aria-label="Zoom in">+</button><button type="button" class="sq" id="zout" aria-label="Zoom out">&minus;</button><button type="button" class="sq" id="zme" aria-label="Show me"><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></button></div>
+  <ul id="legend"><li data-s="arrow">You</li><li data-s="hail">Wants a lift</li><li data-s="gt">Your Lodestar</li><li data-s="pin">Your pin</li></ul>
+</section>
+<section id="start">
+  <div class="logo" aria-label="Lodestar City"><span>Lodestar</span><span>City</span></div>
+  <p class="tag">Drive it, climb it, flip off it. Give somebody a lift.</p>
+  <div id="load"><div class="road"><i></i></div><span id="msg">Building the town</span></div>
+  <div id="go" hidden><button type="button" id="play" class="big">Play</button>
+    <dl class="keys" id="keys"></dl></div>
+</section>
+<section id="pause" class="panel" hidden role="dialog" aria-modal="true" aria-label="Paused">
+  <div class="sheet">
+    <header><h2>Paused</h2><button type="button" class="big sm" id="resume">Keep playing</button></header>
+    <div class="cols">
+      <div><h3>Things to try <span id="done"></span></h3><ul id="list"></ul></div>
+      <div>
+        <h3>You</h3><div class="row"><button type="button" class="sq" id="prev" aria-label="Previous outfit">&lsaquo;</button><b id="fit"></b><button type="button" class="sq" id="next" aria-label="Next outfit">&rsaquo;</button></div>
+        <h3>Car radio</h3><div class="row"><button type="button" class="sq" id="rprev" aria-label="Previous station">&lsaquo;</button><b id="station"></b><button type="button" class="sq" id="rnext" aria-label="Next station">&rsaquo;</button></div>
+        <h3>Picture</h3><div class="seg" id="qual" role="radiogroup" aria-label="Picture quality"><button type="button" role="radio" data-q="low">Light</button><button type="button" role="radio" data-q="mid">Medium</button><button type="button" role="radio" data-q="high">Rich</button></div>
+        <h3>Weather</h3><div class="seg" id="sky" role="radiogroup" aria-label="Weather"><button type="button" role="radio" data-w="auto">Changing</button><button type="button" role="radio" data-w="sun">Sunny</button><button type="button" role="radio" data-w="rain">Rainy</button></div>
+        <h3>Look speed</h3><input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="1" aria-label="Look speed">
+        <h3>Controls</h3><dl class="keys" id="keys2"></dl>
+        <button type="button" class="plain" id="unstick">Put me back on the road</button><br><button type="button" class="plain" id="fresh"></button>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="fail" class="panel" hidden role="alert"><div class="sheet"><h2>The town could not open</h2><p></p><button type="button" class="big sm" id="retry">Try again</button></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
