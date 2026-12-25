@@ -1,8 +1,8 @@
 // Who lives here: bodies, clothes, hair, faces, tempers, and what they say.
 import { lerp, clamp } from './util.js';
-export const BODY = ['tee', 'hood', 'dress', 'suit', 'sport', 'big', 'top', 'buff', 'cardi', 'vest', 'kid', 'coat', 'huge', 'apron', 'hivis', 'cop'];
-export const HAIR = ['h_short', 'h_long', 'h_bun', 'h_curly', 'h_tail', 't_cap', 't_sun', 't_bean', '', 'h_bob', 'h_sweep', 'h_slick', 'h_boom', 'h_pig', 'h_mohawk', 'h_afro', 'h_ring', 't_helm', 't_mask'];
-export const WEAR = ['h_beard', 'h_mous', 't_glass', 't_shades', 't_ears', 't_bow', 't_phones', 't_gogg', 't_fed', 't_hard', 't_cop', 't_chef', 't_flat', 'h_ring'];
+export const BODY = ['tee', 'hood', 'dress', 'suit', 'sport', 'big', 'top', 'buff', 'cardi', 'vest', 'kid', 'coat', 'huge', 'apron', 'hivis', 'cop', 'sleek', 'lark'];
+export const HAIR = ['h_short', 'h_long', 'h_bun', 'h_curly', 'h_tail', 't_cap', 't_sun', 't_bean', '', 'h_bob', 'h_sweep', 'h_slick', 'h_boom', 'h_pig', 'h_mohawk', 'h_afro', 'h_ring', 't_helm', 't_mask', 't_lark', 't_gecko', 't_fox', 't_dino', 'h_comet', 't_onion'];
+export const WEAR = ['h_beard', 'h_mous', 't_glass', 't_shades', 't_ears', 't_bow', 't_phones', 't_gogg', 't_fed', 't_hard', 't_cop', 't_chef', 't_flat', 'h_ring', 't_band', 't_star', 'u_gecko', 'u_fox', 'u_dino', 'b_scarf'];
 const B = Object.fromEntries(BODY.map((k, i) => [k, i])), H = Object.fromEntries(HAIR.map((k, i) => [k, i])), X = Object.fromEntries(WEAR.map((k, i) => [k, i])); export { B, H, X };
 const SKIN = ['#ffe0c8', '#f8cba6', '#f3cfb3', '#e8b68f', '#c98d62', '#a56a43', '#7b4a2d', '#5a3622', '#f0c3a0', '#d9a072'], CLOTH = ['#ff5d5d', '#ff8f3f', '#ffd23f', '#5bd66f', '#2ec4b6', '#38a3f5', '#4d6bfe', '#9d5cff', '#ff6fb5', '#fdfcf5', '#2f3550', '#ff3f81', '#00b894', '#f7b2d9'], LEG = ['#2f4a7d', '#3b3f52', '#7a5a3c', '#e9dfc7', '#4d6b57', '#22252f', '#6f7fa8', '#b5493f'], SHOE = ['#ffffff', '#2b2b2f', '#e5383b', '#6b4226', '#f9c74f', '#3a86ff'];
 const HC = ['#2a1a12', '#5b371d', '#a8652e', '#f2c14e', '#1d1d26', '#ff7eb6', '#7ad3ff', '#8f6bff', '#5fd38d', '#ff6a3d', '#c8d3e6', '#d7263d', '#3f5efb', '#ffb04a'], GREY = ['#d9dce3', '#f1f1f4', '#a9adb8', '#c9c4bb'], DULL = ['#7d7466', '#5f6a5c', '#6d6272', '#8a7a5c', '#5d6470', '#77604e'];

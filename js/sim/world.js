@@ -63,6 +63,6 @@ export class World {
       if (t0 < t1 && t0 < best && (t0 > 1e-6 || !this.skipIn)) best = t0;
     }); return best;
   }
-  district(x, z) { const O = this.plan.out; if (RAD(x, z, O.r, O.rad) > 0) return z > 200 ? (x > 24 && x < 68 && z > 215 ? 'Pickle Pier' : 'Sunny Sands') : z < -196 && x < -250 ? 'Lighthouse Point' : 'Seaside Walk'; const k = this.cell(x, z), b = k < 0 ? -1 : this.blockAt[k]; if (b < 0) return null; return NAMES[this.plan.blocks[b].id] || ({ h: 'Maple Hills', t: 'Downtown', o: 'Old Town' })[this.plan.blocks[b].id[0]]; }
+  district(x, z) { const O = this.plan.out, L = this.plan.places; if (L) { if (L.farm && x > -43 && x < 63 && z < -209.5 && z > -246) return 'Buttercup Farm'; if (L.police && Math.hypot(x - L.police.door[0], z - L.police.door[1]) < 15 || L.police && x > L.police.yard[0] - 22 && x < L.police.yard[1] + 1 && z > L.police.yard[2] && z < L.police.yard[3] + 1) return 'Police Station'; } if (RAD(x, z, O.r, O.rad) > 0) return z > 200 ? (x > 24 && x < 68 && z > 215 ? 'Pickle Pier' : 'Sunny Sands') : z < -196 && x < -250 ? 'Lighthouse Point' : 'Seaside Walk'; const k = this.cell(x, z), b = k < 0 ? -1 : this.blockAt[k]; if (b < 0) return null; return NAMES[this.plan.blocks[b].id] || ({ h: 'Maple Hills', t: 'Downtown', o: 'Old Town' })[this.plan.blocks[b].id[0]]; }
 }
 const NAMES = { park: 'Duckling Park', mall: 'Big Basket Market', yard: 'The Stunt Yard', field: 'Wobble Field', fuel: 'Fizz Fuel', plaza: 'Clock Plaza', fun: 'Funfair Corner' };

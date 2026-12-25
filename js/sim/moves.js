@@ -2,12 +2,13 @@
 // Every pose writes angles into T and may leave notes in O: where hands and feet belong (in the body's own space), how the whole body is tipped.
 import { clamp, lerp, sstep, TAU } from './util.js';
 import * as P from './pose.js';
+import { elbow } from './gait.js';
 const { set, add, idle, walk } = P, PI = Math.PI, sin = Math.sin, cos = Math.cos, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 /** notes for one body: lift 1 = stand on the lower foot, 0 = keep the height; m = tip matrix; hip = height of the hips when tipped */
-export const O = { lift: 1, m: null, hip: 0, dy: 0, ry: 0, hl: null, hr: null, fl: null, fr: null, kn: 0 };
+export const O = { up: 0, lift: 1, m: null, hip: 0, dy: 0, ry: 0, hl: null, hr: null, fl: null, fr: null, kn: 0 };
 const buf = [...Array(4)].map(() => new Float32Array(8)); const put = (i, x, y, z, w = 1, g = 0, px = 0, py = 0, pz = 0) => { const b = buf[i]; b[0] = x; b[1] = y; b[2] = z; b[3] = w; b[4] = g; b[5] = px; b[6] = py; b[7] = pz; return b; };
-const HL = (...a) => { O.hl = put(0, ...a); }, HR = (...a) => { O.hr = put(1, ...a); }, FL = (...a) => { O.fl = put(2, ...a); }, FR = (...a) => { O.fr = put(3, ...a); };
-export const clear = () => { O.lift = 1; O.m = null; O.hip = 0; O.dy = 0; O.ry = 0; O.hl = O.hr = O.fl = O.fr = null; return O; };
+export const HL = (...a) => { O.hl = put(0, ...a); }, HR = (...a) => { O.hr = put(1, ...a); }, FL = (...a) => { O.fl = put(2, ...a); }, FR = (...a) => { O.fr = put(3, ...a); };
+export const clear = () => { O.up = 0; O.lift = 1; O.m = null; O.hip = 0; O.dy = 0; O.ry = 0; O.hl = O.hr = O.fl = O.fr = null; return O; };
 const G = [[.36, 1.40, -.11], [.25, 1.37, .13]]; // guard
 /** out quickly, a short stay, back again */
 const jabE = (k, a = .34, b = .50) => k < a ? sm(k / a) : k < b ? 1 : 1 - sm((k - b) / (1 - b));
@@ -79,6 +80,19 @@ export function monument(T, k) { idle(T, 0, 0); const n = k % 3; if (n === 0) { 
 export function broadcast(T, t, k) { idle(T, t, k); const s = sin(t * 3.1 + k); set(T, 1, .15 * s, .04, 0); set(T, 2, .3 * s, .10, 0); HL(.20, 1.54, -.13); HR(.20, 1.54, .13); }
 export function serve(T, t, k) { idle(T, t, k); const s = sin(t * 1.1 + k * 3), a = sstep(.2, .7, s); HR(lerp(.10, .50, a), lerp(1.06, 1.30, a), .22); HL(.12, 1.05, -.16); set(T, 1, .15 * a, -.06 * a, 0); }
 export function whistle(T, t, k) { idle(T, t, k); const s = sin(t * 2.2 + k); HR(.17, 1.555, .03, sstep(.55, .75, s)); HL(.55, 1.42, -.12, sstep(-.35, -.60, s)); }
+/** in the air: vy up or down, v how fast forward, lead which knee is in front (0 left, 1 right) */
+export function leap(T, t, vy, v, lead) {
+  const run = clamp((v - 1.2) / 3, 0, 1), up = sstep(-2.5, 4.5, vy), low = sstep(-3, -9, vy), wild = sstep(-9, -15, vy), a = lead ? 10 : 7, b = lead ? 7 : 10, fa = lead ? 3 : 5, ba = lead ? 5 : 3, sf = fa === 3 ? 1 : -1, sb = -sf, w = sin(t * 17), w2 = cos(t * 14);
+  set(T, 0, 0, lerp(-.06, lerp(-.10, -.20, up), run), 0); set(T, 1, 0, lerp(.02, -.10, up) - .10 * low, 0); set(T, 2, 0, .10 + .12 * low, 0);
+  set(T, a, 0, lerp(lerp(.62, .12, up), lerp(.86, 1.32, up), run) + .10 * w * wild, lead ? .06 : -.06); set(T, a + 1, 0, lerp(lerp(-.85, -.22, up), lerp(-.62, -1.42, up), run), 0); set(T, a + 2, 0, lerp(.10, -.45, up) * (1 - run) + run * lerp(.12, -.15, up), 0);
+  set(T, b, 0, lerp(lerp(.42, -.10, up), lerp(.05, -.62, up), run) - .10 * w * wild, lead ? -.05 : .05); set(T, b + 1, 0, lerp(lerp(-.80, -.30, up), lerp(-1.05, -.62, up), run), 0); set(T, b + 2, 0, lerp(-.05, -.70, up), 0);
+  // arms: one drives forward and up with the far knee, both come out for balance on the way down
+  const out = (1 - up) * (.55 + .45 * low); set(T, fa, -sf * .2 * run, lerp(lerp(1.0, 2.75, up), lerp(.55, 1.45, up), run), sf * (-.62 + 1.55 * out) + .30 * w * wild); set(T, ba, sf * .2 * run, lerp(lerp(.9, 2.65, up), lerp(-.15, -.95, up), run), sb * (-.62 + 1.55 * out) + .30 * w2 * wild); elbow(T, fa === 5 ? 1 : 0, lerp(.55, lerp(.25, 1.35, run), up)); elbow(T, ba === 5 ? 1 : 0, lerp(.55, lerp(.25, 1.15, run), up)); O.lift = 0;
+}
+/** knees give way for a moment after coming down: k 0..1 */
+export function dip(T, k) { T[22] += .95 * k; T[31] += .80 * k; T[25] -= 1.70 * k; T[34] -= 1.55 * k; T[28] += .72 * k; T[37] += .72 * k; T[1] -= .30 * k; T[4] -= .25 * k; T[7] += .30 * k; T[11] += .55 * k; T[17] -= .55 * k; }
+/** feet out in front, sliding to a stop */
+export function skid(T, k) { const m = (i, v) => { T[i] += (v - T[i]) * k; }; m(1, -.06); m(4, -.14); m(7, .16); m(22, .56); m(25, -.16); m(28, .02); m(31, .10); m(34, -.86); m(37, .30); m(10, .15); m(11, .05); m(16, .30); m(17, -.10); }
 /** the hero stands still but keeps breathing hard; used when dizzy */
 export function woozy(T, t) { idle(T, t, 0); const a = t * 3.2; set(T, 0, 0, .12 * sin(a), .14 * cos(a)); set(T, 1, 0, .10 * sin(a - .6), .10 * cos(a - .6)); set(T, 2, 0, .20 * sin(a - 1.1), .22 * cos(a - 1.1)); set(T, 3, 0, .2, -.35); set(T, 5, 0, .2, .35); set(T, 7, 0, .12, .12); set(T, 10, 0, -.05, -.12); set(T, 8, 0, -.25, 0); set(T, 11, 0, -.25, 0); }
 /** arms out to the sides, one hand signals; police on point duty */

@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <title>Lodestar City</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="claude:search" content="Lodestar City, an open-world 3D game in a small, colourful island town full of anime-style people. Drive cars, buses, a monster truck, a tuk-tuk, motorbike, scooter, quad bike or bicycle, give people a lift and follow the route on the map, set pins, climb buildings and trees, do front and back flips, punch, kick, sit, crawl and nap. Townspeople of every size and age run, cry, fight back or call a crowd; there are shopkeepers, police, original heroes and very suspicious bushes. Original vehicles, town and characters; keyboard, mouse, touch and gamepad.">
+<meta name="claude:search" content="Lodestar City, an open-world 3D game in a small, colourful island town full of anime-style people. Drive cars, buses, a monster truck, a tuk-tuk, motorbike, scooter, quad bike or bicycle; vehicles take damage, smoke, burn and blow up. Stop gangs who bother people and take their guns. Climb to the rooftops for rare finds: rocket launcher, plasma blaster, laser, jetpack, costumes with special moves and a flying suit. Commit a crime in front of the police and they chase, arrest and drive you to the station: pay the fine, sit in jail or break out, then hide or change clothes. Pet dogs and cats, ride horses and cows, milk a cow for running energy, make friends, find a girlfriend or boyfriend who follows, helps and protects you. Give people a lift, set pins on the map, do flips. Original vehicles, town, characters and costumes; no blood. Keyboard, mouse, touch and gamepad.">
 <meta name="theme-color" content="#1b2333">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b2333'/%3E%3Cpath d='M32 7l6.6 17.4L56 32l-17.4 7.6L32 57l-6.6-17.4L8 32l17.4-7.6z' fill='%23ffc921'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.min.js","three/addons/libs/meshopt_decoder.module.js":"./lib/meshopt_decoder.module.js"}}</script>
 </head>
@@ -27,28 +28,35 @@
   <div id="turn" class="sign" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ar" d="M17 43V25q0-8 8-8h9"/><path class="as" d="M4 17h30"/><path class="ub" d="M34 43V20a10 10 0 0 0-20 0v9"/><path class="uh" d="M4 27h20L14 41z"/><path class="ah" d="M31 6l13 11-13 11z"/><path class="fl" d="M13 44V7m0 1h23l-6 7 6 7H13"/></svg><div><b id="tdist"></b><span id="tword"></span></div><small id="tleft"></small></div>
   <div id="fare" hidden><b id="fname"></b><span>to <em id="fto"></em></span><div class="st"><span id="fstars" role="img"><i></i><i></i><i></i><i></i><i></i></span><span id="fmood"></span></div><div class="pay"><i class="coin"></i><b id="fcash"></b><button type="button" id="letout">Let out <kbd>X</kbd></button></div></div>
   <button type="button" id="mapbox" aria-label="Open the map"><canvas id="map" width="380" height="380"></canvas><span id="clock"></span></button>
-  <div id="dash" hidden><svg viewBox="0 0 200 120" aria-hidden="true"><path class="bg" d="M22 106a82 82 0 1 1 156 0"/><path class="rev" d="M22 106a82 82 0 1 1 156 0" pathLength="100"/></svg><b id="kmh">0</b><i>km/h</i><em id="car"></em><s id="gear"></s></div>
+  <div id="dash" hidden><svg viewBox="0 0 200 120" aria-hidden="true"><path class="bg" d="M22 106a82 82 0 1 1 156 0"/><path class="rev" d="M22 106a82 82 0 1 1 156 0" pathLength="100"/></svg><b id="kmh">0</b><i>km/h</i><em id="car"></em><s id="gear"></s><u id="chp" hidden><i></i></u></div>
   <div id="goal" hidden><b></b></div>
-  <div id="low"><div id="boosts" hidden></div><div id="life" role="img" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="law" hidden role="status"><span id="lamps"><i></i><i></i><i></i><i></i><i></i></span><b id="lawt"></b></div>
+  <div id="cell" class="sign" hidden><b id="celltime"></b><span id="celltip"></span><u><i id="celldoor"></i></u></div>
+  <button type="button" id="gun" hidden title="Next gun (Q)"><svg viewBox="0 0 64 28" aria-hidden="true"><path/></svg><b id="gname"></b><span><strong id="gclip"></strong><em id="gleft"></em></span><u><i id="gload"></i></u></button>
+  <div id="aim" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="low"><div id="meters"></div><div id="boosts" hidden></div><div id="life" role="img" hidden><i></i><i></i><i></i><i></i><i></i></div>
     <div id="shop" hidden><h3></h3><div id="goods"></div></div>
-    <div id="prompt" hidden><kbd></kbd><span></span></div></div>
+    <div id="ask" hidden><h3></h3><div id="ahearts" hidden><i></i><i></i><i></i></div><p></p><div id="aopts"></div></div>
+    <div id="prompt" hidden><kbd></kbd><span></span><kbd class="g2" hidden>G</kbd><span class="g2" hidden></span></div></div>
   <div id="toasts" role="status"></div>
 </div>
+<div id="fade" aria-hidden="true"></div>
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
   <div class="pads drive"><button type="button" data-hold="horn" class="s">Horn</button><button type="button" data-hold="hb" class="s">Drift</button><button type="button" data-hold="brake" class="ped">Brake</button><button type="button" data-hold="gas" class="ped go">Gas</button></div>
+  <div class="pads fly"><button type="button" data-hold="down" class="s">Down</button><button type="button" data-hold="fire" class="ped">Shoot</button><button type="button" data-hold="jump" class="ped go">Up</button></div>
   <div class="pads foot"><button type="button" data-tap="sit" class="s">Sit</button><button type="button" data-tap="lie" class="s">Lie</button><button type="button" data-tap="flip" class="s">Flip</button><button type="button" data-tap="kick" class="ped">Kick</button><button type="button" data-tap="punch" class="ped">Punch</button><button type="button" data-hold="jump" class="ped go">Jump</button></div>
-  <button type="button" id="act" class="act">Get in</button>
+  <button type="button" id="act" class="act">Get in</button><button type="button" id="act2" class="act two" hidden></button>
 </div>
 <section id="atlas" class="panel" hidden role="dialog" aria-modal="true" aria-label="Map">
   <canvas id="chart" tabindex="0" aria-label="Map of the town. Arrow keys move it, plus and minus zoom"></canvas>
   <header><h2>Map</h2><p id="maptext"></p><button type="button" class="chip" id="unpin" hidden>Remove pin</button><button type="button" class="big sm" id="mapclose">Close</button></header>
   <div id="zoom"><button type="button" class="sq" id="zin" aria-label="Zoom in">+</button><button type="button" class="sq" id="zout" aria-label="Zoom out">&minus;</button><button type="button" class="sq" id="zme" aria-label="Show me"><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></button></div>
-  <ul id="legend"><li data-s="arrow">You</li><li data-s="hail">Wants a lift</li><li data-s="gt">Your Lodestar</li><li data-s="pin">Your pin</li></ul>
+  <ul id="legend"><li data-s="arrow">You</li><li data-s="hail">Wants a lift</li><li data-s="gt">Your Lodestar</li><li data-s="pin">Your pin</li><li data-s="goon">Onion Gang</li><li data-s="law">Police</li><li data-s="chest">Treasure close by</li></ul>
 </section>
 <section id="start">
   <div class="logo" aria-label="Lodestar City"><span>Lodestar</span><span>City</span></div>
-  <p class="tag">Drive it, climb it, flip off it. Give somebody a lift.</p>
+  <p class="tag">Drive it, climb it, ride it, fly over it. Bring a friend.</p>
   <div id="load"><div class="road"><i></i></div><span id="msg">Building the town</span></div>
   <div id="go" hidden><button type="button" id="play" class="big">Play</button>
     <dl class="keys" id="keys"></dl></div>

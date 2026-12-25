@@ -1,5 +1,6 @@
 // Bones, poses and the rag doll. A pose is 13 bones x (ry, rz, rx); matrices are 13 x 3x4 rows, ready for the GPU.
 import { clamp, lerp, sstep, TAU } from './util.js';
+import { gait } from './gait.js';
 // 0 hips 1 chest 2 head 3 arm L 4 forearm L 5 arm R 6 forearm R 7 thigh L 8 shin L 9 foot L 10 thigh R 11 shin R 12 foot R
 export const J = [[0, .95, 0], [0, 1.08, 0], [0, 1.47, 0], [0, 1.395, -.165], [-.01, 1.197, -.363], [0, 1.395, .165], [-.01, 1.197, .363], [0, .915, -.088], [.018, .495, -.098], [-.012, .085, -.104], [0, .915, .088], [.018, .495, .098], [-.012, .085, .104]];
 export const PAR = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11];
@@ -9,18 +10,13 @@ export const set = (p, b, ry, rz, rx) => { p[b * 3] = ry; p[b * 3 + 1] = rz; p[b
 export const add = (p, b, ry, rz, rx) => { p[b * 3] += ry; p[b * 3 + 1] += rz; p[b * 3 + 2] += rx; };
 export function mixPose(o, a, b, t) { for (let i = 0; i < 39; i++) o[i] = a[i] + (b[i] - a[i]) * t; return o; }
 const arms = (p, l, r, el, er, sl = 0, sr = 0) => { set(p, 3, 0, l, -DN + sl); set(p, 5, 0, r, DN - sr); set(p, 4, 0, el, 0); set(p, 6, 0, er, 0); };
-/** walking to sprinting: k 0..1, ph phase */
-export function walk(p, ph, k, amp = 1) {
-  const s = Math.sin(ph), c = Math.cos(ph), A = lerp(.46, .92, k) * amp, K = lerp(.75, 1.65, k) * amp, lean = lerp(-.03, -.26, k) * amp; const kn = q => -(.10 + K * Math.pow(Math.max(0, Math.sin(q)), 1.4));
-  set(p, 0, .10 * s * amp, lean, .03 * c * amp); set(p, 1, -.20 * s * amp, lean * .35, -.03 * c * amp); set(p, 2, .10 * s * amp, -lean * 1.1, 0);
-  set(p, 7, 0, A * s + .10 * k - lean, 0); set(p, 10, 0, -A * s + .10 * k - lean, 0); set(p, 8, 0, kn(ph + 1.25 - Math.PI * .0 + Math.PI * .5 - Math.PI * .5 + .35), 0); set(p, 11, 0, kn(ph + Math.PI + 1.60), 0); set(p, 9, 0, .22 * c * amp, 0); set(p, 12, 0, -.22 * c * amp, 0);
-  const a = lerp(.42, .95, k) * amp, e = lerp(.28, 1.55, k); arms(p, -a * s + .05, a * s + .05, e + .15 * k * -s, e + .15 * k * s, .05 + .06 * k, .05 + .06 * k); return p;
-}
+/** walking to sprinting at v body sizes a second, ph phase (left foot lands at 0) */
+export const walk = gait;
 export function idle(p, t, k = 0) { const b = Math.sin(t * 1.7), w = Math.sin(t * .43 + k), v = Math.sin(t * .9 + k * 2); set(p, 0, .05 * w, 0, .035 * w); set(p, 1, .04 * w, -.015 + .015 * b, -.045 * w); set(p, 2, .32 * Math.sin(t * .37 + k * 3) * sstep(.1, .5, Math.abs(Math.sin(t * .21 + k))), .02 * b, 0); arms(p, .04 + .03 * v, .02 - .03 * v, .22, .20, .03 + .02 * b, .03 + .02 * b); set(p, 7, .10, .03, -.035 * w - .03); set(p, 10, -.10, -.02, -.035 * w + .03); set(p, 8, 0, -.06, 0); set(p, 11, 0, -.03, 0); set(p, 9, 0, .03, 0); set(p, 12, 0, .05, 0); return p; }
 export function sit(p, t, k = 0) { idle(p, t, k); set(p, 0, 0, .06, 0); set(p, 7, .10, 1.42, -.05); set(p, 10, -.10, 1.38, .05); set(p, 8, 0, -1.40, 0); set(p, 11, 0, -1.30, 0); arms(p, .55, .5, .75, .8, .0, .0); return p; }
 export function drive(p, steer, t) { set(p, 0, 0, .16, 0); set(p, 1, steer * .10, .02, steer * .08); set(p, 2, steer * .35, -.14 + .01 * Math.sin(t * 3), 0); set(p, 3, -.12, .98 - steer * .30, -DN - .02); set(p, 5, .12, .98 + steer * .30, DN + .02); set(p, 4, -.34, .50 + steer * .14, 0); set(p, 6, .34, .50 - steer * .14, 0); set(p, 7, .12, 1.42, -.06); set(p, 10, -.12, 1.42, .06); set(p, 8, 0, -1.02, 0); set(p, 11, 0, -.96, 0); set(p, 9, 0, .2, 0); set(p, 12, 0, .15, 0); return p; }
 export function lie(p, t, k = 0) { idle(p, t * .5, k); set(p, 0, 0, 0, 0); set(p, 1, 0, .12, 0); set(p, 2, .3 * Math.sin(t * .2 + k), .10, 0); arms(p, .15, .1, .2, .2, .35, .25); set(p, 7, 0, .16, -.10); set(p, 10, 0, .55 + .05 * Math.sin(t * .7), .06); set(p, 8, 0, -.12, 0); set(p, 11, 0, -.95, 0); return p; }
-export function panic(p, ph, t) { walk(p, ph, .85); set(p, 3, 0, .5 * Math.sin(t * 17), 1.85 + .25 * Math.sin(t * 13)); set(p, 5, 0, .5 * Math.sin(t * 17 + 2), -1.85 - .25 * Math.sin(t * 13 + 1)); set(p, 4, 0, .3, 0); set(p, 6, 0, .3, 0); set(p, 2, .25 * Math.sin(t * 9), .1, 0); return p; }
+export function panic(p, ph, t, v = 5.2) { walk(p, ph, v); set(p, 3, 0, .5 * Math.sin(t * 17), 1.85 + .25 * Math.sin(t * 13)); set(p, 5, 0, .5 * Math.sin(t * 17 + 2), -1.85 - .25 * Math.sin(t * 13 + 1)); set(p, 4, 0, .3, 0); set(p, 6, 0, .3, 0); set(p, 2, .25 * Math.sin(t * 9), .1, 0); return p; }
 export function angry(p, t, k = 0) { idle(p, t, k); set(p, 1, .1 * Math.sin(t * 4), -.10, 0); set(p, 2, .1 * Math.sin(t * 7), -.06, .06 * Math.sin(t * 9)); set(p, 5, 0, 1.55 + .22 * Math.sin(t * 17), -.25); set(p, 6, 0, 1.05 + .30 * Math.sin(t * 17 + .8), 0); set(p, 3, .3, -.42, -.10); set(p, 4, .9, 1.15, .7); return p; }
 export function wave(p, t, k = 0) { idle(p, t, k); set(p, 5, 0, .25, -1.85); set(p, 6, 0, .1, .1 + .55 * Math.sin(t * 9)); set(p, 2, 0, -.05, .08); return p; }
 export function phone(p, t, k = 0) { idle(p, t, k); set(p, 5, -.35, .75, DN - .1); set(p, 6, -.55, 1.55, 0); set(p, 2, -.10, -.32, 0); return p; }

@@ -1,6 +1,7 @@
 // Every sound is made here from oscillators and noise. Nothing is downloaded.
 import { clamp, lerp, rng } from './sim/util.js';
 import { Kit, Motor, Road, HORN } from './motor.js';
+import { on2, bed2 } from './audio2.js';
 export const STATIONS = ['Sunny FM', 'Night Drive', 'Funk 7', 'Radio off'];
 const NOTE = n => 440 * 2 ** ((n - 69) / 12);
 /** a tiny band that makes itself up as it goes, four bars at a time */
@@ -32,7 +33,7 @@ export class Sound {
     const x = this.x; if (!x) return; const t = x.currentTime, S = (p, v, k = .06) => p.setTargetAtTime(v, t, k); this.mine.set(c ? c.kind : null); if (c) { this.mine.run(c, dt, 1, 0, true); this.road.run(c, dt); } else this.road.off();
     this.radio.set(this.station | 0, !!c && !c.t.st); this.radio.tick();
     let b = null, bd = 34; for (const q of g.cars) if (q !== c && !q.sleep && q.driver) { const d = Math.hypot(q.x - this.lx, q.z - this.lz); if (d < bd) { bd = d; b = q; } } if (this.nc && this.nc !== b && this.nc !== c && !this.nc.gone && !this.nc.sleep) { const d = Math.hypot(this.nc.x - this.lx, this.nc.z - this.lz); if (d < bd + 6 && d < 34) { b = this.nc; bd = d; } } if (b !== this.nc) { this.nc = b; this.nv = 0; } this.nv = Math.min(1, (this.nv || 0) + dt * 2); this.other.set(b ? b.kind : null); if (b) { const a = this.at(b, 34); this.other.run(b, dt, a.v * this.nv * (c ? .34 : .72), a.p); S(this.pass.g, clamp((b.speed - 3) / 16, 0, 1) * Math.max(0, 1 - bd / 20) ** 1.5 * .16, .12); S(this.pass.f, 360 + b.speed * 16, .12); } else S(this.pass.g, 0, .2);
-    const sea = clamp(1 - Math.min(Math.abs(g.fz - 262), Math.abs(g.fz + 232), Math.abs(Math.abs(g.fx) - 312)) / 75, 0, 1); S(this.sea.g, sea * (.16 + .11 * Math.sin(t * .55)), .4); S(this.amb.g, .010 + .004 * Math.sin(t * .23), .5);
+    bed2(this, g, dt); const sea = clamp(1 - Math.min(Math.abs(g.fz - 262), Math.abs(g.fz + 232), Math.abs(Math.abs(g.fx) - 312)) / 75, 0, 1); S(this.sea.g, sea * (.16 + .11 * Math.sin(t * .55)), .4); S(this.amb.g, .010 + .004 * Math.sin(t * .23), .5);
   }
   water(d) { if (this.x) this.gey.g.setTargetAtTime(d < 45 ? .10 * (1 - d / 45) : 0, this.x.currentTime, .1); }
   at(e, r = 60) { if (e.x === undefined) return { v: 1, p: 0 }; const dx = e.x - this.lx, dz = e.z - this.lz, d = Math.hypot(dx, dz); const a = Math.atan2(dz, dx) - this.la; return { v: d > r ? 0 : (1 - d / r) ** 1.6, p: d < 1.5 ? 0 : clamp(Math.sin(a) * .8, -.8, .8) }; }
@@ -82,7 +83,7 @@ export class Sound {
       case 'clank': if (v > .05 && this.once('cl', .07)) { const o = O(clamp(e.s / 14, .1, .6)); if (e.m > 60) this.tone('triangle', R.r(300, 620), R.r(220, 300), .35, .3, o); else this.hiss('bandpass', R.r(700, 1500), 400, 1.3, .08, .4, o); } break; case 'ball': this.tone('sine', 210, 120, .1, clamp(e.s / 12, .05, .4), O(1)); break;
       case 'carland': if (e.s > .18) { const o = this.out(this.at(e.c).v * clamp(e.s, .2, 1), 0); this.tone('sine', 95, 36, .28, .9, o); this.hiss('lowpass', 900, 140, .7, .25, .6, o); } break; case 'crunch': { const o = O(.9); this.hiss('bandpass', 1700, 500, .8, .35, .7, o); for (let i = 0; i < 5; i++) this.tone('square', R.r(180, 700), R.r(90, 300), .07, .10, o, R.r(0, .28)); break; }
       case 'balloons': for (let i = 0; i < 3; i++) this.hiss('highpass', 3000, 900, .5, .05, .5, O(.7), i * .09); break; case 'flap': if (this.once('fl', .3)) for (let i = 0; i < 6; i++) this.hiss('bandpass', 1300, 800, 1, .05, .22, O(.7), i * .06); break; case 'say': this.babble(e.who, e.k); break; case 'nope': break;
-      case 'score': if (e.c > 1) { const s = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, e.c - 1)], f = 523 * 2 ** (s / 12); this.tone('triangle', f, f, .12, .11, this.out(1, 0)); this.tone('sine', f * 2, f * 2, .16, .05, this.out(1, 0), .03); } break; case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => { this.tone('triangle', f, f, .3, .16, this.out(1, 0), i * .085); this.tone('square', f / 2, f / 2, .2, .03, this.out(1, 0), i * .085); }); break; case 'click': this.tone('triangle', 660, 880, .07, .12, this.out(1, 0)); break;
+      case 'score': if (e.c > 1) { const s = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, e.c - 1)], f = 523 * 2 ** (s / 12); this.tone('triangle', f, f, .12, .11, this.out(1, 0)); this.tone('sine', f * 2, f * 2, .16, .05, this.out(1, 0), .03); } break; case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => { this.tone('triangle', f, f, .3, .16, this.out(1, 0), i * .085); this.tone('square', f / 2, f / 2, .2, .03, this.out(1, 0), i * .085); }); break; case 'click': this.tone('triangle', 660, 880, .07, .12, this.out(1, 0)); break; default: on2(this, e, g);
     }
   }
   /** soft rain: a hush outside, fat round drops on the roof when you are under one */
