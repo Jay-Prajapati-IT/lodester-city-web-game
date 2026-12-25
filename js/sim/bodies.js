@@ -1,5 +1,6 @@
 // Things that stand around until something hits them: street furniture, garden bits and trees.
 import { clamp, lerp, sstep, damp, Grid, rng, TAU } from './util.js';
+import { Solid } from './solid.js';
 // b: half size [x, y, z] of the box that tumbles, m: kg, min: speed that knocks it loose, walk: radius people walk round (0 = none), fx: what spills out
 export const KIND = {
   fence: { b: [1, .48, .06], m: 9, min: 1, walk: .5, fx: 'wood' }, lamp: { b: [.14, 2.7, .14], m: 150, min: 3.5, walk: .16, fx: 'metal', dark: 1 }, lamp2: { b: [.16, 1.75, .16], m: 80, min: 3, walk: .16, fx: 'metal', dark: 1 }, flowers: { b: [.32, .18, .32], m: 1, min: .3, walk: 0, fx: 'petal' }, hedge: { b: [.72, .45, .26], m: 40, min: 2, walk: .5, fx: 'leaf' },
@@ -13,12 +14,20 @@ export const KIND = {
 };
 const SOLIDWALK = new Set(['lamp', 'lamp2', 'bin', 'meter', 'bench', 'planter', 'bush', 'hedge', 'fence', 'signal', 'letterbox', 'hydrant', 'crate', 'mailbox', 'stopsign', 'dumpster', 'barrel', 'grill', 'stall', 'cart', 'phone', 'newsbox', 'birdbath', 'picnic', 'trolley', 'barrier', 'pump', 'rider', 'table', 'trashbag', 'bikerack', 'parasol', 'lounger', 'balloons']);
 function qrot(q, x, y, z, o) { const [a, b, c, d] = q, tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); o[0] = x + d * tx + b * tz - c * ty; o[1] = y + d * ty + c * tx - a * tz; o[2] = z + d * tz + a * ty - b * tx; return o; }
-const V = [0, 0, 0];
+const V = [0, 0, 0], L0 = { x: 0, z: 0, nx: 0, nz: 0 };
+/** things you may walk through or over */
+const SOFT = new Set(['ball', 'beachball', 'towel', 'flowers', 'sandcastle', 'balloons']);
 export class Props {
   constructor(game) {
     this.g = game; const W = this.W = game.W, P = W.plan; this.kinds = P.pk; this.grid = new Grid(8); this.live = []; this.down = []; this.R = rng(8);
     this.list = P.props.map((p, i) => { const k = P.pk[p[0]], K = KIND[k], x = p[1], z = p[2]; const o = { i, k, K, x0: x, z0: z, h0: p[3], y0: p[4] == null ? W.height(x, z, 1.2) : p[4], v: p[5], r: Math.max(K.b[0], K.b[2]), st: 0 }; this.reset(o); return o; }); for (const o of this.list) this.grid.add(o, o.x, o.z, o.x, o.z); this.dirty = true; this.version = 0;
   }
+  /** the real form of a kind of thing, from its model: u16 positions, stride in 16-bit steps */
+  form(k, u, stride, ix, mn, ex) { const s = new Solid(); s.add(u, stride, ix, mn, ex); s.build(); s.r = Math.hypot(Math.max(-mn[0], mn[0] + ex[0]), Math.max(-mn[2], mn[2] + ex[2])); s.hi = mn[1] + ex[1]; (this.forms || (this.forms = {}))[k] = s; }
+  /** highest part of a thing at (x,z) that somebody at height y can stand on */
+  floor(x, z, y) { let h = -99; if (!this.forms) return h; this.grid.each(x - 1.8, z - 1.8, x + 1.8, z + 1.8, o => { if (o.st || SOFT.has(o.k)) return; const F = this.forms[o.k]; if (!F) return; const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > F.r * F.r || o.y > y || o.y + F.hi < h) return; const c = Math.cos(o.h), s = Math.sin(o.h), f = F.floor(dx * c + dz * s, -dx * s + dz * c, y - o.y) + o.y; if (f > h) h = f; }); return h; }
+  /** keep an upright body out of the real shapes of things. returns true if it touched one */
+  bump(p, r, tall, knee = .42) { let hit = false; this.grid.each(p.x - 3, p.z - 3, p.x + 3, p.z + 3, o => { if (o.st || SOFT.has(o.k)) return; const F = this.forms[o.k]; if (!F) return; const dx = p.x - o.x, dz = p.z - o.z, m = F.r + r; if (dx * dx + dz * dz > m * m || o.y + F.hi < p.y + knee || o.y > p.y + tall) return; const c = Math.cos(o.h), s = Math.sin(o.h); L0.x = dx * c + dz * s; L0.z = -dx * s + dz * c; const q = F.clear(L0, r, p.y - o.y + knee, p.y - o.y + tall); if (!q) return; if (q === 2) { const d = Math.hypot(dx, dz) || 1; p.x += dx / d * .04; p.z += dz / d * .04; hit = true; return; } p.nx = L0.nx * c - L0.nz * s; p.nz = L0.nx * s + L0.nz * c; p.x = o.x + L0.x * c - L0.z * s; p.z = o.z + L0.x * s + L0.z * c; hit = true; }); return hit; }
   reset(o) { o.st = 0; o.x = o.x0; o.z = o.z0; o.y = o.y0; o.h = o.h0; o.q = null; o.t = 0; this.version++; }
   relocate(o, x, z) { this.grid.remove(o, o.gx ?? o.x0, o.gz ?? o.z0, o.gx ?? o.x0, o.gz ?? o.z0); o.gx = x; o.gz = z; this.grid.add(o, x, z, x, z); }
   /** knock loose. vx.. velocity, sp speed for effects */
@@ -38,7 +47,7 @@ export class Props {
   }
   /** keep someone on foot out of the bigger pieces; light ones get kicked along */
   pushOut(p, r) { let hit = null; this.grid.each(p.x - 1.4, p.z - 1.4, p.x + 1.4, p.z + 1.4, o => { if (o.st === 3) return; const K = o.K, y = o.st ? o.cy - K.b[1] : o.y; if (y > p.y + 1.6 || (o.st ? o.cy + .2 : o.y + 2 * K.b[1]) < p.y + .25) return; if (K.ball || K.m < 5) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz), q = Math.hypot(p.vx, p.vz) || p.v || 0; if (d < r + K.b[0] + .12 && q > .8 && (o.st !== 1 || o.t > .25) && K.walk === 0 && o.k !== 'flowers' && o.k !== 'towel' && o.k !== 'sandcastle') { const a = Math.atan2(dz, dx) * .4 + p.h * .6, s = q * (K.ball ? 1.9 : 1.2) + 1; this.launch(o, Math.cos(p.h) * s + dx * 2, K.ball ? 1.6 + q * .55 : 1.2, Math.sin(p.h) * s + dz * 2, q, null); p.kick = o; } return; }
-      if (!K.walk || !SOLIDWALK.has(o.k)) return; if (o.st) { const m = r + Math.min(K.b[0], K.b[2]) + .05, dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz); if (d < m && d > 1e-4 && K.b[0] > .2) { p.x += dx / d * (m - d) * .5; p.z += dz / d * (m - d) * .5; } return; }
+      if (!o.st && this.forms && this.forms[o.k]) return; if (!o.st && (!K.walk || !SOLIDWALK.has(o.k))) return; if (o.st) { const m = r + Math.min(K.b[0], K.b[2]) + .05, dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz); if (d < m && d > 1e-4 && K.b[0] > .2) { p.x += dx / d * (m - d) * .5; p.z += dz / d * (m - d) * .5; } return; }
       const c = Math.cos(o.h), s = Math.sin(o.h), dx = p.x - o.x, dz = p.z - o.z, u = dx * c + dz * s, v = -dx * s + dz * c, bx = o.k === 'parasol' || o.k === 'balloons' ? .05 : K.b[0], bz = o.k === 'parasol' || o.k === 'balloons' ? .05 : K.b[2], cu = clamp(u, -bx, bx), cv = clamp(v, -bz, bz); let nu = u - cu, nv = v - cv, d = Math.hypot(nu, nv); if (d >= r) return; if (d < 1e-5) { if (bx - Math.abs(u) < bz - Math.abs(v)) { nu = Math.sign(u) || 1; nv = 0; d = -(bx - Math.abs(u)); } else { nu = 0; nv = Math.sign(v) || 1; d = -(bz - Math.abs(v)); } } else { nu /= d; nv /= d; } const k = r - d; p.x += (nu * c - nv * s) * k; p.z += (nu * s + nv * c) * k; hit = o; }); return hit; }
   step(dt) {
     const W = this.W, L = this.live, g = this.g; for (let n = L.length - 1; n >= 0; n--) {
@@ -63,7 +72,7 @@ export class Trees {
   constructor(game) { this.g = game; const W = game.W, P = W.plan; this.grid = new Grid(8); this.busy = []; this.R = rng(12); const R = rng(31); this.list = P.trees.map((t, i) => { const k = P.tk[t[0]]; const o = { i, k, x: t[1], z: t[2], s: t[3], y: W.height(t[1], t[2], 1), h: R() * TAU, r: TR[k] * t[3], sh: 0, t: 0, dx: 1, dz: 0, loss: 0, tint: R() }; this.grid.add(o, o.x, o.z, o.x, o.z); return o; }); }
   hit(o, vx, vz, sp) { const g = this.g; if (o.t && g.time - o.t < .12) return; const l = Math.hypot(vx, vz) || 1; o.dx = vx / l; o.dz = vz / l; o.sh = Math.min(1.25, Math.max(o.sh, .12 + sp / 15)); o.t = g.time; if (!this.busy.includes(o)) this.busy.push(o); const n = Math.round(clamp(sp * 9, 6, 170) * (o.k === 'palm' ? .25 : 1) * (1 - o.loss * .8)); o.loss = Math.min(.92, o.loss + clamp(sp / 60, .01, .34)); g.emit('leaves', { o, n, s: sp }); }
   car(c, bounce) { const t = c.t, ch = Math.cos(c.h), sh = Math.sin(c.h), r = t.rad + .5; this.grid.each(c.x - r, c.z - r, c.x + r, c.z + r, o => { if (c.y > o.y + 2.5) return; const dx = o.x - c.x, dz = o.z - c.z, u = dx * ch + dz * sh, v = -dx * sh + dz * ch, cu = clamp(u, -t.b, t.f), cv = clamp(v, -t.w, t.w); let nu = u - cu, nv = v - cv, d = Math.hypot(nu, nv), pen; if (d > o.r) return; if (d > 1e-5) { nu /= d; nv /= d; pen = o.r - d; } else { const a = u > 0 ? t.f - u : t.b + u, e = t.w - Math.abs(v); if (a < e) { nu = Math.sign(u); nv = 0; pen = a + o.r; } else { nu = 0; nv = Math.sign(v); pen = e + o.r; } } H.d = pen; H.nx = -(nu * ch - nv * sh); H.nz = -(nu * sh + nv * ch); H.px = o.x; H.pz = o.z; const vx = c.vx, vz = c.vz, sp = bounce(c, null, H, .28, .25); if (sp > .8) { this.hit(o, vx, vz, sp); c.hitT = 1; this.g.crash(c, null, sp, o.x, c.y + .6, o.z, 'tree'); } }); }
-  pushOut(p, r) { this.grid.each(p.x - 1, p.z - 1, p.x + 1, p.z + 1, o => { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = r + o.r; if (d < m && d > 1e-5) { p.x = o.x + dx / d * m; p.z = o.z + dz / d * m; const v = Math.hypot(p.vx, p.vz); if (p.isPlayer && v > 5) this.hit(o, p.vx, p.vz, 1.6); } }); }
+  pushOut(p, r) { this.grid.each(p.x - 1, p.z - 1, p.x + 1, p.z + 1, o => { if (p.y > o.y + 3.2 * o.s) return; const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = r + o.r; if (d < m && d > 1e-5) { p.x = o.x + dx / d * m; p.z = o.z + dz / d * m; const v = Math.hypot(p.vx, p.vz); if (p.isPlayer && v > 5) this.hit(o, p.vx, p.vz, 1.6); } }); }
   step(dt) { for (let i = this.busy.length - 1; i >= 0; i--) { const o = this.busy[i]; o.sh *= Math.exp(-1.15 * dt); if (o.sh < .004) o.sh = 0; if (!o.sh && Math.hypot(o.x - this.g.fx, o.z - this.g.fz) > 80) { o.loss = Math.max(0, o.loss - dt * .05); if (o.loss === 0) { this.busy.splice(i, 1); } } } }
 }
 const H = { d: 0, nx: 0, nz: 0, px: 0, pz: 0 };

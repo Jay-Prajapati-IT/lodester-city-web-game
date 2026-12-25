@@ -1,7 +1,7 @@
 // Slapstick fighting: who gets hit, how they take it, and who comes running.
 import { clamp, lerp, sstep, wrap, damp, TAU } from './util.js';
 import { STRIKE } from './moves.js';
-import { cadence } from './gait.js';
+import { cadence } from './clips.js';
 export class Fight {
   constructor(g) {
     this.g = g; const P = this.P = g.people, A = P.acts; P.reaction = p => this.after(p); this.busy = 0;
@@ -58,7 +58,7 @@ export class Fight {
     if (cop && d < 1.35 && !c && Math.abs(dy) < 1.2) { p.go('ticket'); P.speak(p, 'cop', 1, 'Name? Address? Shoe size?'); return; }
     let want = d > ring + .9 ? top : d > ring + .12 ? 2.2 : d < ring - .30 ? -1.2 : 0; const high = dy > 1.7 && d < 5; if (high) { want = d < 2.6 ? -.8 : 0; if (R() < dt * .3) P.speak(p, 'taunt', 1, R.pick(['Come down here!', 'You cannot stay up there forever!', 'I can wait!'])); }
     // in a crowd only a couple swing at once, the others circle
-    let turnO = 0; if (p.mob && d < 4 && !c) { const at = g.time - this.busy < .5; if (at && p.cd > 0) { want = d < 2.1 ? -1 : d > 2.7 ? 2 : 0; turnO = (p.id & 1 ? 1 : -1) * 1.5; } } p.v = damp(p.v, Math.abs(want) + Math.abs(turnO) * .6, 7, dt); const sg = want < 0 ? -1 : 1, s = want === 0 ? 0 : p.v * sg; let vx = Math.cos(a) * s - Math.sin(a) * turnO, vz = Math.sin(a) * s + Math.cos(a) * turnO; P.grid.each(p.x - 1.1, p.z - 1.1, p.x + 1.1, p.z + 1.1, o => { if (o === p || o.isPlayer || !o.up) return; const ex = p.x - o.x, ez = p.z - o.z, l = Math.hypot(ex, ez); if (l < .95 && l > .01) { vx += ex / l * 1.8; vz += ez / l * 1.8; } }); p.ph += dt * cadence(p.v, p.sc) * sg; const ox = p.x, oz = p.z; P.move(p, vx, vz, dt); if (want > 2 && Math.hypot(p.x - ox, p.z - oz) < want * dt * .25) { p.jam = (p.jam || 0) + dt; if (p.jam > .5) { p.x += -Math.sin(a) * dt * 3 * (p.id & 1 ? 1 : -1); p.z += Math.cos(a) * dt * 3 * (p.id & 1 ? 1 : -1); } } else p.jam = 0;
+    let turnO = 0; if (p.mob && d < 4 && !c) { const at = g.time - this.busy < .5; if (at && p.cd > 0) { want = d < 2.1 ? -1 : d > 2.7 ? 2 : 0; turnO = (p.id & 1 ? 1 : -1) * 1.5; } } p.v = damp(p.v, Math.abs(want) + Math.abs(turnO) * .6, 7, dt); const sg = want < 0 ? -1 : 1, s = want === 0 ? 0 : p.v * sg; let vx = Math.cos(a) * s - Math.sin(a) * turnO, vz = Math.sin(a) * s + Math.cos(a) * turnO; P.grid.each(p.x - 1.1, p.z - 1.1, p.x + 1.1, p.z + 1.1, o => { if (o === p || o.isPlayer || !o.up) return; const ex = p.x - o.x, ez = p.z - o.z, l = Math.hypot(ex, ez); if (l < .95 && l > .01) { vx += ex / l * 1.8; vz += ez / l * 1.8; } }); p.ph += dt * cadence(p.v, p) * sg; const ox = p.x, oz = p.z; P.move(p, vx, vz, dt); if (want > 2 && Math.hypot(p.x - ox, p.z - oz) < want * dt * .25) { p.jam = (p.jam || 0) + dt; if (p.jam > .5) { p.x += -Math.sin(a) * dt * 3 * (p.id & 1 ? 1 : -1); p.z += Math.cos(a) * dt * 3 * (p.id & 1 ? 1 : -1); } } else p.jam = 0;
     p.cd -= dt; if (cop) return; if (!high && d < ring + .24 && p.cd <= 0 && Math.abs(dy) < 1.2 && g.time - this.busy > (p.mob ? .42 : .2)) { if (me && !c && pl.safe > 0) { p.cd = .4; return; } this.busy = g.time; if (R() < .12) P.speak(p, 'taunt', 1); this.swing(p, c ? 'slap' : this.pick(p)); }
   }
   /** nearest place beside a car */

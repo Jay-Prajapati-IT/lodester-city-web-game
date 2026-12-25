@@ -69,7 +69,7 @@ export class Rag {
       for (const c of STICK) { const a = c[0] * 3, b = c[1] * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], L = c[2] * this.s; let d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; if (c[3] && d >= L) continue; const wa = INV[c[0]], wb = INV[c[1]], f = (d - L) / d / (wa + wb); P[a] += dx * f * wa; P[a + 1] += dy * f * wa; P[a + 2] += dz * f * wa; P[b] -= dx * f * wb; P[b + 1] -= dy * f * wb; P[b + 2] -= dz * f * wb; }
       for (let i = 0; i < 13; i++) { const k = i * 3, y = Y[i]; if (P[k + 1] < y) { const vy = (O[k + 1] - P[k + 1]) / dt; if (it === 0 && vy > hard) hard = vy; P[k + 1] = y; O[k + 1] = lerp(O[k + 1], y + (vy > 2.5 ? vy * dt * .36 : 0), .9); const fr = .30; O[k] += (P[k] - O[k]) * fr; O[k + 2] += (P[k + 2] - O[k + 2]) * fr; } }
     }
-    if (solid) for (let i = 0; i < 13; i++) { const k = i * 3; if (solid(P, k, RADI[i])) { O[k] = lerp(O[k], P[k], .5); O[k + 2] = lerp(O[k + 2], P[k + 2], .5); } }
+    if (solid) for (let i = 0; i < 13; i++) { const k = i * 3; if (solid(P, k, RADI[i], O)) { O[k] = lerp(O[k], P[k], .5); O[k + 2] = lerp(O[k + 2], P[k + 2], .5); } }
     this.still = mv < .012 || (this.t > 2.2 && mv < .026) ? this.still + dt : 0; return hard;
   }
   kick(vx, vy, vz, x, y, z, r) { const P = this.p, O = this.o, dt = HZ; for (let i = 0; i < 13; i++) { const k = i * 3, d = Math.hypot(P[k] - x, P[k + 1] - y, P[k + 2] - z), w = r ? clamp(1.4 - d / r, .25, 1) : 1; O[k] = P[k] - vx * dt * w; O[k + 1] = P[k + 1] - vy * dt * w; O[k + 2] = P[k + 2] - vz * dt * w; } this.still = 0; this.t = Math.min(this.t, .3); }

@@ -3,6 +3,7 @@ import { clamp, lerp, sstep, Grid, Path } from './util.js';
 import { Solid } from './solid.js';
 export const STREET = 0, PAVE = 1, GRASS = 2, SAND = 3, WOOD = 4, SOIL = 5, POOL = 6, WATER = 7;
 const RAD = (x, z, R, r) => { const px = x - (R[0] + R[1]) / 2, pz = z - (R[2] + R[3]) / 2, q = px < 0 ? (pz < 0 ? r[0] : r[3]) : (pz < 0 ? r[1] : r[2]), qx = Math.abs(px) - (R[1] - R[0]) / 2 + q, qz = Math.abs(pz) - (R[3] - R[2]) / 2 + q; return Math.min(Math.max(qx, qz), 0) + Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - q; };
+const Q = { x: 0, z: 0, nx: 0, nz: 0, lx: 0, lz: 0 };
 export class World {
   constructor(rec) {
     this.mesh = new Solid(); const P = this.plan = {}; for (const r of rec) Object.assign(P, r);
@@ -37,7 +38,7 @@ export class World {
     return h;
   }
   /** best footing including roofs, awnings and balconies */
-  ground(x, z, y = 0) { const h = this.height(x, z, y); if (!this.mesh.ready || y < h - .3) return h; const f = this.mesh.floor(x, z, y + .05); return f > h ? f : h; }
+  ground(x, z, y = 0) { const h = this.height(x, z, y); if (!this.mesh.ready || y < h - .3) return h; const f = this.mesh.floor(x, z, y + .12); return f > h ? f : h; }
   /** is somebody at height y here standing on a building? */
   roof(x, z, y) { if (!this.mesh.ready) return false; const b = this.base(x, z); if (y < b + 1.05) return false; const f = this.mesh.floor(x, z, y + .35); return f > b + 1 && y - f < 1.1; }
   onDeck(x, z) { for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return true; return false; }
@@ -54,6 +55,21 @@ export class World {
       o.nx = nu * q.c - nv * q.s; o.nz = nu * q.s + nv * q.c; hit = true;
     }); return hit;
   }
+  /** somebody upright came from (ox,oz) and now stands at p: put them where a body really fits. never through a wall. returns true when something was in the way; its direction is in p.nx, p.nz */
+  fit(p, ox, oz, r = .27, tall = 1.70, knee = .42) {
+    const M = this.mesh; if (!M.ready) return this.push(p, r, p.y + .1); const cross = () => { const dx = p.x - ox, dz = p.z - oz; if (dx * dx + dz * dz < .02) return false; for (const h of [knee + .12, tall * .6, tall - .08]) if (M.free(ox, p.y + h, oz, p.x, p.y + h, p.z) < 1) return true; return false; };
+    let hit = false; if (cross()) { p.nx = M.hit.nx; p.nz = M.hit.nz; const l = Math.hypot(p.nx, p.nz) || 1; p.nx /= l; p.nz /= l; p.x = ox; p.z = oz; hit = true; } Q.x = p.x; Q.z = p.z; Q.lx = ox; Q.lz = oz; Q.nx = p.nx || 0; Q.nz = p.nz || 0; const s = M.clear(Q, r, p.y + knee, p.y + tall); if (!s) return hit; if (s === 1) { p.x = Q.x; p.z = Q.z; p.nx = Q.nx; p.nz = Q.nz; if (!cross()) return true; }
+    // no room there: stay where it was, if that was any better
+    const nx = ox - p.x, nz = oz - p.z, l = Math.hypot(nx, nz); if (l > 1e-5) { p.nx = nx / l; p.nz = nz / l; } p.x = ox; p.z = oz; return true;
+  }
+  /** wedged in somewhere (thrown behind a table, say): the nearest spot on this side of the wall with room to stand */
+  ease(p, r = .27, tall = 1.70, knee = .42) { const M = this.mesh, q = { x: 0, z: 0, lx: 0, lz: 0 }, x0 = p.x, z0 = p.z; for (let d = 0; d < 1.9; d += .11) for (let i = 0; i < (d ? 14 : 1); i++) { const a = i * .4488 + d * 3, x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d; q.x = q.lx = x; q.z = q.lz = z; if (M.clear(q, r, p.y + knee, p.y + tall) === 2 || Math.hypot(q.x - x, q.z - z) > .3) continue; const X = q.x, Z = q.z; q.lx = X; q.lz = Z; if (M.clear(q, r, p.y + knee, p.y + tall) !== 0) continue; if (Math.abs(this.ground(X, Z, p.y + .5) - p.y) > .7) continue; if (Math.hypot(X - x0, Z - z0) > .05 && (M.free(x0, p.y + tall * .6, z0, X, p.y + tall * .6, Z) < 1 || M.free(x0, p.y + tall - .08, z0, X, p.y + tall - .08, Z) < 1)) continue; p.x = X; p.z = Z; return true; } return false; }
+  /** the same for a longer way, in small steps */
+  walk(p, dx, dz, r, tall, knee) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .12)); let hit = false; const X = p.x, Z = p.z; for (let i = 0; i < n; i++) { const ox = p.x, oz = p.z; p.x += dx / n; p.z += dz / n; if (this.fit(p, ox, oz, r, tall, knee)) hit = true; } if (hit) { if (!(p.nofit > 0)) { p.nofit = 0; p.nfw = 0; p.nfx = X; p.nfz = Z; } p.nfw += Math.hypot(dx, dz); if (++p.nofit > 44) { p.nofit = 0; if (p.nfw > .02 && Math.hypot(p.x - p.nfx, p.z - p.nfz) < p.nfw * .22) this.ease(p, r, tall, knee); } } else p.nofit = 0; return hit; }
+  /** inside the outline of a house? */
+  boxed(x, z) { let r = false; this.sg.each(x, z, x, z, q => { if (q.round || q.open) return; const dx = x - q.x, dz = z - q.z; if (Math.abs(dx * q.c + dz * q.s) < q.hx && Math.abs(-dx * q.s + dz * q.c) < q.hz) { r = true; return true; } }); return r; }
+  /** somewhere nobody was meant to be */
+  lost(x, y, z) { return this.mesh.ready && this.boxed(x, z) && this.mesh.within(x, y + 1, z); }
   /** first wall along a ray, as a distance; used by the camera */
   ray(x, y, z, dx, dy, dz, max) {
     let best = max; const x1 = x + dx * max, z1 = z + dz * max; this.sg.each(Math.min(x, x1), Math.min(z, z1), Math.max(x, x1), Math.max(z, z1), q => {
@@ -63,6 +79,6 @@ export class World {
       if (t0 < t1 && t0 < best && (t0 > 1e-6 || !this.skipIn)) best = t0;
     }); return best;
   }
-  district(x, z) { const O = this.plan.out, L = this.plan.places; if (L) { if (L.farm && x > -43 && x < 63 && z < -209.5 && z > -246) return 'Buttercup Farm'; if (L.police && Math.hypot(x - L.police.door[0], z - L.police.door[1]) < 15 || L.police && x > L.police.yard[0] - 22 && x < L.police.yard[1] + 1 && z > L.police.yard[2] && z < L.police.yard[3] + 1) return 'Police Station'; } if (RAD(x, z, O.r, O.rad) > 0) return z > 200 ? (x > 24 && x < 68 && z > 215 ? 'Pickle Pier' : 'Sunny Sands') : z < -196 && x < -250 ? 'Lighthouse Point' : 'Seaside Walk'; const k = this.cell(x, z), b = k < 0 ? -1 : this.blockAt[k]; if (b < 0) return null; return NAMES[this.plan.blocks[b].id] || ({ h: 'Maple Hills', t: 'Downtown', o: 'Old Town' })[this.plan.blocks[b].id[0]]; }
+  district(x, z) { const O = this.plan.out, L = this.plan.places; if (L) { if (L.farm && x > -43 && x < 63 && z < -209.5 && z > -246) return 'Buttercup Farm'; if (L.police && Math.hypot(x - L.police.door[0], z - L.police.door[1]) < 15 || L.police && x > L.police.yard[0] - 22 && x < L.police.yard[1] + 1 && z > L.police.yard[2] && z < L.police.yard[3] + 1) return 'Police Station'; } if (RAD(x, z, O.r, O.rad) > 0) return z > 200 ? (x > 24 && x < 68 && z > 215 ? 'Anchor Pier' : 'Sunny Sands') : z < -196 && x < -250 ? 'Lighthouse Point' : 'Seaside Walk'; const k = this.cell(x, z), b = k < 0 ? -1 : this.blockAt[k]; if (b < 0) return null; return NAMES[this.plan.blocks[b].id] || ({ h: 'Maple Hills', t: 'Downtown', o: 'Old Town' })[this.plan.blocks[b].id[0]]; }
 }
-const NAMES = { park: 'Duckling Park', mall: 'Big Basket Market', yard: 'The Stunt Yard', field: 'Wobble Field', fuel: 'Fizz Fuel', plaza: 'Clock Plaza', fun: 'Funfair Corner' };
+const NAMES = { park: 'Linden Park', mall: 'Big Basket Market', yard: 'The Stunt Yard', field: 'Stadium Field', fuel: 'Fizz Fuel', plaza: 'Clock Plaza', fun: 'The Funfair' };

@@ -1,0 +1,126 @@
+// Which motion belongs to which moment. Legs always follow the real speed, so nobody can glide.
+import { clamp, lerp, sstep, wrap } from './util.js';
+import { at, mix, arms, upper, euler, bend, lean, gait, make, secs, A, UP, ABS, CURL } from './clips.js';
+import * as V from './moves.js';
+import { STRIKE } from './moves.js';
+const O = V.O, Y = make(), Z = make(), PI = Math.PI, sin = Math.sin, cos = Math.cos, TAU = PI * 2;
+const e39 = new Float32Array(39);
+/** bone b exactly like this (old angles) */
+export function put(o, b, ry, rz, rx) { const k = b * 4; o[k] = o[k + 1] = o[k + 2] = 0; o[k + 3] = 1; return bend(o, b, ry, rz, rx); }
+const loop = (o, k, t, r = 1) => at(o, k, t * r / secs(k));
+const still = p => p.f ? 'idleF' : p.temper === 'tough' && p.id % 4 === 0 ? 'idle' : p.id % 3 ? 'idleM' : 'stand';
+/** strikes: clip, where the swing starts, lands and ends, foot or fist */
+export const HITS = { jab: ['jab', 0, .23, .86], cross: ['cross', 0, .30, .80], upper: ['hook', 0, .57, 1], kick: ['kickR', .10, .57, .96], spin: ['kickL', .06, .57, .97], fly: ['kickR', .36, .57, .62], bonk: ['swing', 0, .54, 1], slap: ['slash', .05, .36, .9], bread: ['slash', 0, .36, .95], knee: ['kickL', .1, .5, .9], bat: ['swing', 0, .54, 1], bat2: ['chop', 0, .5, 1], cut: ['slash', 0, .36, .9], cut2: ['swing', .04, .54, 1], stab: ['jab', 0, .23, .86] };
+/** walking about: idle below, legs above */
+export function loco(X, p, t, style, amp = 1) {
+  p.gs = style;  const v = Math.abs(p.v) / p.sc, f = clamp((v - .06) / .5, 0, 1); if (f < 1) { loop(Y, still(p), t); if (p.arm && p.raise > .05 && !p.slung) { const r = Math.min(1, p.raise * 1.2); at(Z, 'rAim', 0); mix(Y, Y, Z, r, 7, 13, false); mix(Y, Y, Z, r, 0, 1, false); for (let k = 60; k < 63; k++) Y[k] += (Z[k] - Y[k]) * r; } } if (f > 0) { gait(X, Math.max(v, .45), p.ph, style); if (f < 1) mix(X, Y, X, f); } else X.set(Y); void amp; return f;
+}
+const styleOf = p => p.st === 'limp' ? 'woozy' : p.load ? 'carry' : p.drunk ? 'woozy' : p.f ? 'f' : p.gait === 'formal' ? 'formal' : 'm';
+/** fills X for state s; false when there is no clip for it and the old hand-made pose has to do */
+export function pose(X, p, t, s) {
+  if (p.hover && !['rag', 'flat', 'getup', 'strike', 'hurt', 'emote', 'slow', 'kiss', 'sit', 'board'].includes(s)) { loop(X, 'castL', t, .8); O.lift = 1; O.up = 0; const f = clamp(p.v / 6, 0, 1); lean(X, 0, 0, -.45 * f, 0); lean(X, 7, 0, .10 - .3 * f, -.06); lean(X, 10, 0, .22 - .3 * f, .06); lean(X, 8, 0, -.45, 0); lean(X, 11, 0, -.75, 0); lean(X, 9, 0, -.6, 0); lean(X, 12, 0, -.6, 0); return true; }
+  if (!A.ok) return false; O.lift = 1; O.up = 0; const v = Math.abs(p.v) / p.sc;
+  switch (s) {
+    case 'walk': case 'wait': case 'move': case 'cross': case 'along': case 'go': case 'gun': case 'crew': case 'bother': case 'mate': case 'mategun': case 'keyrun': case 'chase': case 'playing': case 'doors': case 'flee': case 'follow': case 'hold': case 'crewed': case 'medic': case 'hose': case 'flirt': case 'copgun': case 'escort': case 'nurse': case 'limp': case 'aidme': {
+      if ((s === 'medic' || s === 'aidme') && (p.kneel > 0 || p.isPlayer)) { loop(X, 'kneel', t); loop(Z, 'use', t, 1.3); upper(X, Z, .8); return true; }
+      const f = loco(X, p, t, styleOf(p)); if (p.alt === 'phone' && v < 2.2) { loop(Z, 'phone', t); arms(X, Z, 1, 1); if (f < .5) lean(X, 2, 0, -.10, 0); } if (s === 'doors' && p.pull > 0) return false; if (p.sweeps) { V.sweep(e39, t, p.k); euler(Z, e39); upper(X, Z, 1); } style(X, p); return true; }
+    case 'burning': case 'panic': { loco(X, p, t, 'm'); if (s === 'burning' || p.temper !== 'plain' && p.temper !== 'tough') { const w = sin(t * 15), u = sin(t * 12 + 1); put(X, 3, 0, .4 * w, 1.75 + .22 * u); put(X, 5, 0, .4 * u, -1.75 - .22 * w); put(X, 4, 0, .35, 0); put(X, 6, 0, .35, 0); X[CURL] = X[CURL + 1] = X[CURL + 2] = X[CURL + 3] = .1; } lean(X, 2, .22 * sin(t * 5), 0, 0); style(X, p); return true; }
+    case 'wave': case 'hail': loop(X, p.f ? 'waveF' : 'wave', t); style(X, p); return true;
+    case 'board': if (!p.brd) return false; p.brd.pose(X, t); return true;
+    case 'idle': case 'sell': return play(X, p, t, p.alt);
+    case 'sit': loop(X, p.id % 3 ? 'sit' : 'sitTalk', t); X[60] = X[61] = X[62] = 0; O.lift = 0; O.hip = -1; O.dy = p.seat; return true;
+    case 'talk': loop(X, 'talk', t); style(X, p); return true;
+    case 'cheer': loop(X, 'cheer', t); style(X, p); return true;
+    case 'fight': { const f = loco(X, p, t, 'm'); guard(Z, p, t); if (f < 1) mix(X, X, Z, 1 - f, 0, 13, true); upper(X, Z, v > 4 ? .55 : 1); return true; }
+    case 'block': loop(Z, 'fightI', t); guard(X, p, t); lean(X, 1, 0, -.22, 0); lean(X, 0, 0, -.08, 0); return true;
+    case 'strike': { const H = HITS[p.sk]; if (!H) return false; const S = STRIKE[p.sk], u = p.t < S.hit ? lerp(H[1], H[2], sstep(0, 1, p.t / S.hit) * .35 + p.t / S.hit * .65) : lerp(H[2], H[3], (p.t - S.hit) / Math.max(.01, S.T - S.hit)); at(X, H[0], u); if (p.sk === 'fly') { O.lift = 0; lean(X, 7, 0, .7, 0); lean(X, 8, 0, -.9, 0); } return true; }
+    case 'hurt': { const k = p.low ? 'hit2' : ['hitH', 'hitC', 'hit1'][p.id % 3]; at(X, k, clamp(p.t / .46, 0, 1)); return true; }
+    case 'woozy': loop(X, 'zomI', t); return true;
+    case 'crouch': loop(X, 'crouch', t); return true;
+    case 'sneak': case 'sneaky': case 'bushy': case 'lurk': { if (s === 'lurk' && p.hide || s === 'bushy' && p.creep <= .15) { if (s === 'lurk') return play(X, p, t, 'read'); loop(X, 'crouch', t); return true; } const f = clamp(v / .6, 0, 1); p.gs = 'sneak'; loop(X, 'crouch', t); if (f > 0) { gait(Z, Math.max(.5, v), p.ph, 'sneak'); mix(X, X, Z, f); } return true; }
+    case 'air': { air(X, p, t); return true; }
+    case 'roll': at(X, 'roll', clamp(p.t / .62, 0, 1) * .80 + .06); X[60] = X[62] = 0; O.lift = 0; return true;
+    case 'swim': { const q = clamp(v / 1.3, 0, 1); loop(X, 'swimI', t); if (q > 0) { at(Z, 'swimF', p.ph / TAU * .8); mix(X, X, Z, q); } X[60] = X[62] = 0; X[61] = 0; O.lift = 0; O.hip = -1; O.dy = lerp(-.42, -.16, q) * p.sc; return true; }
+    case 'rest': case 'matesit': loop(X, 'floor', t); X[60] = X[62] = 0; O.lift = 0; return true;
+    case 'floorin': at(X, 'floorIn', p.t / 1.0); X[60] = X[62] = 0; O.lift = 0; return true;
+    case 'getup': if (p.t < .02) loop(Y, still(p), t); at(X, 'layUp', clamp(p.t / .95, 0, 1)); X[60] = X[62] = 0; O.lift = 0; return true;
+    case 'open': at(X, 'open', clamp(p.t / .75, 0, 1) * .8); return true;
+    case 'drink': case 'eat': at(X, 'eat', clamp(p.t / 1.5, 0, 1)); return true;
+    case 'use': at(X, 'use', clamp(p.t / 1.1, 0, 1)); return true;
+    case 'pickup': at(X, 'pick', clamp(p.t / .7, 0, 1)); return true;
+    case 'throw': at(X, 'toss', clamp(p.t / .8, 0, 1)); return true;
+    case 'cast': { const u = p.t; if (u < .35) at(X, 'castS', u / .35); else if (u < 1.1) loop(X, 'castL', t); else at(X, 'cast', (u - 1.1) / .5); return true; }
+    case 'kneel': loop(X, 'kneel', t); return true;
+    case 'bed': case 'carried': loop(X, 'lie', t); X[60] = X[62] = 0; O.lift = 0; if (s === 'carried') { lean(X, 7, 0, .75, 0); lean(X, 10, 0, .70, 0); lean(X, 8, 0, -1.0, 0); lean(X, 11, 0, -.95, 0); lean(X, 2, 0, -.25, 0); } O.hip = -1; O.dy = .95 * p.sc + (s === 'bed' ? 0 : 0); return true;
+    case 'kneel2': loop(X, 'kneel', t); put(X, 5, .1, 1.15, -.25); put(X, 6, 0, .55, 0); lean(X, 2, 0, .22, 0); return true;
+    case 'lounge': loop(X, p.lay ? 'floor' : 'lie', t); X[60] = X[62] = 0; O.lift = 0; if (!p.lay) { lean(X, 7, 0, .55, 0); lean(X, 8, 0, -.95, 0); lean(X, 2, .3 * sin(t * .3), 0, 0); } return true;
+    case 'handsup': loop(X, still(p), t); put(X, 3, .1, .35, 2.05); put(X, 5, -.1, .35, -2.05); put(X, 4, 0, .75, 0); put(X, 6, 0, .75, 0); X[CURL] = X[CURL + 1] = X[CURL + 2] = X[CURL + 3] = .05; return true;
+    case 'arrest': case 'shield': if (v < .12) { if (s === 'shield') return false; loop(X, 'use', t, .7); style(X, p); return true; } loco(X, p, t, 'm'); style(X, p); return true;
+    case 'guard': if (v > .06) { loco(X, p, t, 'formal'); return true; } if (p.t1 % 34 > 22.5) return false; loop(X, 'arms', t); return true;
+    case 'meet': loop(X, p.glad > 0 ? 'yes' : 'talk', t, .9); return true;
+    case 'emote': return emote(X, p, t);
+    case 'ticket': loop(X, 'talk', t); return true;
+    case 'boogie': return dance(X, p, t);
+    case 'knock': at(X, 'knock', clamp(p.t / .8, 0, 1)); X[60] = X[62] = 0; O.lift = 0; return true;
+    default: return false;
+  }
+}
+/** fists up */
+export function guard(X, p, t) { at(X, 'punR', 0); const b = sin(t * 5.2 + p.k); lean(X, 1, .02 * b, .015 * b, 0); return X; }
+/** in the air: legs keep the stride they left with, or tuck */
+function air(X, p, t) { const v = Math.abs(p.v) / p.sc, f = clamp((v - 1.2) / 3.2, 0, 1), up = clamp(p.vy / 6, -1, 1); loop(X, 'jumpL', t); if (f > 0) { const ph = p.lead ? .02 : .52; gait(Z, clamp(v, 3, 8.4), (ph + .03 * sin(t * 6)) * TAU, 'm'); mix(X, X, Z, f * .9); lean(X, 0, 0, .06 * up, 0); } else { lean(X, 7, 0, .25 + .30 * up, 0); lean(X, 8, 0, -.35 - .35 * up, 0); lean(X, 10, 0, .10, 0); lean(X, 11, 0, -.20, 0); } X[60] = X[61] = X[62] = 0; X[ABS] = 1; O.lift = 0; }
+/** things people do while they stand about */
+export function play(X, p, t, a) {
+  switch (a) {
+    case 'phone': loop(X, 'phone', t); break; case 'dance': dance(X, p, t); return true; case 'wave': loop(X, p.f ? 'waveF' : 'wave', t); break; case 'talk': case 'whisper': loop(X, 'talk', t); break; case 'cheer': loop(X, 'cheer', t); break; case 'crouch': loop(X, 'crouch', t); return true; case 'arms': loop(X, 'arms', t); break; case 'rail': loop(X, 'rail', t); return true; case 'sell': { const q = (t * .11 + p.k) % 1; loop(X, q < .35 ? 'talk' : q < .5 ? p.f ? 'waveF' : 'wave' : q < .8 ? still(p) : 'use', t); break; } case 'rest': loop(X, 'floor', t); X[60] = X[62] = 0; O.lift = 0; return true; case 'pour': loop(X, 'pour', t); return true; case 'twirl': case 'magic': loop(X, 'castL', t); break; case 'monument': { loop(X, 'stand', 0); const q = p.pz ?? 0; if (q === 0) put(X, 5, -.2, 1.6, -.2); else if (q === 1) { put(X, 5, 0, .4, -2.3); } return true; } case 'carry': loop(X, still(p), t); put(X, 3, .2, .85, -.2); put(X, 5, -.2, .85, .2); put(X, 4, 0, .8, 0); put(X, 6, 0, .8, 0); return true;
+    case '': case undefined: case null: { const q = Math.floor(t * .045 + p.k * 3) % 5; loop(X, q === 1 ? 'arms' : still(p), t); break; }
+    default: return false;
+  }
+  style(X, p); return true;
+}
+/** everybody has their own way of dancing */
+export function dance(X, p, t, k = p.dn ?? p.id % 5) {
+  switch (k) {
+    case 0: loop(X, 'dance', t, 1); break;
+    case 1: { loop(X, 'dance', t, .5); const s = sin(t * 6.2), c = cos(t * 3.1); lean(X, 0, .18 * c, 0, .10 * s); put(X, 3, 0, .4 + .4 * s, 1.5 + .4 * c); put(X, 5, 0, .4 - .4 * s, -1.5 + .4 * c); break; }
+    case 2: { loop(X, 'castL', t, 1.6); const s = sin(t * 7.4); lean(X, 0, .22 * sin(t * 3.7), 0, .12 * s); lean(X, 1, -.2 * sin(t * 3.7), 0, -.10 * s); break; }
+    case 3: { loop(X, 'cheer', t, 1); lean(X, 0, .25 * sin(t * 3), 0, .08 * sin(t * 6)); break; }
+    default: { gait(X, 1.3, t * 6.2, 'm'); const s = sin(t * 6.2); lean(X, 0, .3 * s, 0, .10 * cos(t * 6.2)); put(X, 4, 0, 1.5, 0); put(X, 6, 0, 1.5, 0); }
+  }
+  X[60] = X[62] = 0; return true;
+}
+/** what the player and friends do with G and the wheel: p.em says which, p.t since when */
+export const EMOTES = {
+  wave: { n: 'Wave', T: 1.8, mood: 'nice' }, dance: { n: 'Dance', T: 0, mood: 'fun' }, groove: { n: 'Groove', T: 0, mood: 'fun' }, robot: { n: 'Robot dance', T: 0, mood: 'fun' }, chicken: { n: 'Chicken dance', T: 0, mood: 'tease' }, laugh: { n: 'Point and laugh', T: 3, mood: 'tease' }, loser: { n: 'Loser!', T: 2.2, mood: 'tease' }, nose: { n: 'Nyah nyah', T: 2.4, mood: 'tease' }, butt: { n: 'Kiss this', T: 2.4, mood: 'rude' }, arm: { n: 'Up yours', T: 1.8, mood: 'rude' }, bring: { n: 'Come at me', T: 2.2, mood: 'rude' }, flex: { n: 'Flex', T: 3, mood: 'show' }, kiss: { n: 'Blow a kiss', T: 1.9, mood: 'love' }, heart: { n: 'Heart hands', T: 2.6, mood: 'love' }, bow: { n: 'Take a bow', T: 2.2, mood: 'nice' }, clap: { n: 'Clap', T: 2.6, mood: 'nice' }, face: { n: 'Facepalm', T: 2.2, mood: 'tease' }, cry: { n: 'Cry', T: 3, mood: 'sad' }, sit: { n: 'Sit down', T: 0, mood: 'calm' }, zombie: { n: 'Zombie', T: 0, mood: 'scare' },
+};
+function emote(X, p, t) {
+  const k = p.em, u = p.t, E = EMOTES[k], T = E && E.T || 0, g = T ? sstep(0, .22, u) * (1 - sstep(T - .28, T, u)) : sstep(0, .25, u), s = sin; loop(Y, still(p), t); X.set(Y); O.lift = 1; const L = V.HL, R = V.HR;
+  switch (k) {
+    case 'wave': loop(X, p.f ? 'waveF' : 'wave', u); break; case 'dance': loop(X, 'dance', t); break; case 'groove': dance(X, p, t, 2); break; case 'robot': { const q = Math.floor(t * 2.6), r = sstep(0, .35, t * 2.6 - q), a = n => { const f = i => s(i * 12.9898 + n * 78.233) * 43758.5453 % 1; return lerp(f(q), f(q + 1), r); }; put(X, 1, a(1) * .5, 0, 0); put(X, 2, a(2) * .7, a(3) * .15, 0); put(X, 3, 0, .8 + a(4) * .8, -.45); put(X, 5, 0, .8 + a(5) * .8, .45); put(X, 4, 0, 1.5, a(6) * 1.2); put(X, 6, 0, 1.5, a(7) * 1.2); X[64] = X[65] = X[66] = X[67] = 0; break; }
+    case 'chicken': { const f = Math.abs(s(t * 9)); lean(X, 0, 0, -.25, 0); lean(X, 7, 0, .75, -.2); lean(X, 10, 0, .75, .2); lean(X, 8, 0, -1.1, 0); lean(X, 11, 0, -1.1, 0); lean(X, 2, 0, .25 * s(t * 9), 0); L(.02, 1.30, -.17 - .02 * f, 1, 0, -.1, .5 + f, -1); R(.02, 1.30, .17 + .02 * f, 1, 0, -.1, .5 + f, 1); put(X, 1, 0, -.1, .06 * s(t * 4.5)); break; }
+    case 'laugh': { const q = s(t * 13) * .03; lean(X, 0, 0, -.16 * g, 0); lean(X, 1, 0, (-.12 + q) * g, 0); lean(X, 2, 0, (.22 + q) * g, 0); L(.16, 1.10, .02, g); R(.62, 1.42 + q, .08, g, 0, 0, -1, .4); X[66] = .2; X[67] = 1.4; break; }
+    case 'loser': R(.17, 1.74, .035, g, 0, 0, -.6, 1); lean(X, 2, 0, .06 * g, .10 * s(t * 3) * g); X[66] = .1; X[67] = .1; break;
+    case 'nose': { const w = .02 * s(t * 16); L(.23 + w, 1.61, -.02, g, 0, 0, -.3, -1); R(.31 + w, 1.61, .02, g, 0, 0, -.3, 1); lean(X, 0, 0, -.12 * g, 0); lean(X, 2, 0, 0, .14 * s(t * 5) * g); X[64] = X[65] = X[66] = X[67] = .15 + .15 * s(t * 16); break; }
+    case 'butt': { O.ry = PI * g; const w = s(t * 10); lean(X, 0, .10 * w * g, -.62 * g, .16 * w * g); lean(X, 1, 0, -.10 * g, 0); lean(X, 2, -.75 * g, .45 * g, 0); lean(X, 7, 0, .80 * g, -.1); lean(X, 10, 0, .80 * g, .1); lean(X, 8, 0, -.42 * g, 0); lean(X, 11, 0, -.42 * g, 0); R(-.17, .98 + .04 * Math.max(0, w), .17, g, 0, -.6, .2, 1); L(.26, .72, -.16, g); break; }
+    case 'arm': { const k2 = sstep(.25, .5, u) * g; R(.36, lerp(1.05, 1.56, k2), .10, g, 0, .1, -1, .6); L(.27, 1.27, .08, g, 0, .3, -.4, -1); X[66] = X[67] = 1.5; lean(X, 1, 0, -.06 * g, 0); break; }
+    case 'bring': { const w = .5 + .5 * s(t * 7); lean(X, 0, 0, -.06, 0); L(.44, 1.10, -.34, g, 0, -.3, -1, -.6); R(.44, 1.10, .34, g, 0, -.3, -1, .6); X[64] = X[65] = X[66] = X[67] = .2 + 1.2 * w; lean(X, 2, 0, .12 * g, 0); break; }
+    case 'flex': { const w = .5 + .5 * s(t * 3.4); L(.02 - .05 * w, 1.66 - .05 * w, -.36 + .07 * w, g, 0, -.2, .1, -1); R(.02 - .05 * w, 1.66 - .05 * w, .36 - .07 * w, g, 0, -.2, .1, 1); X[64] = X[65] = X[66] = X[67] = 1.5; lean(X, 2, .45 * s(t * 1.7) * g, 0, 0); lean(X, 1, 0, .06 * g, 0); break; }
+    case 'kiss': { const a = sstep(0, .3, u) * (1 - sstep(.55, .85, u)), b = sstep(.6, .95, u) * (1 - sstep(1.5, 1.85, u)); R(lerp(.13, .52, b), lerp(1.58, 1.42, b), lerp(.02, .14, b), Math.max(a, b), 0, 0, -1, .7); lean(X, 2, 0, -.06 * b, .06); X[66] = X[67] = .1; break; }
+    case 'heart': { const b = s(t * 5) * .012; L(.27, 1.36 + b, -.06, g, 0, -.6, .1, -1); R(.27, 1.36 + b, .06, g, 0, -.6, .1, 1); lean(X, 2, 0, 0, .09 * s(t * 2.2) * g); X[64] = X[66] = .9; X[65] = X[67] = .6; break; }
+    case 'bow': { const b = sstep(.1, .6, u) * (1 - sstep(1.35, 1.9, u)); lean(X, 0, 0, -.55 * b, 0); lean(X, 1, 0, -.35 * b, 0); lean(X, 2, 0, -.2 * b, 0); lean(X, 7, 0, .55 * b, 0); lean(X, 10, 0, .55 * b, 0); R(.20, 1.14, -.06, b); L(-.25, 1.30, -.42, b); break; }
+    case 'clap': { const w = Math.abs(s(t * 9)); L(.36, 1.28, -.02 - .09 * w, g, 0, -.4, -.6, -1); R(.36, 1.28, .02 + .09 * w, g, 0, -.4, -.6, 1); X[64] = X[65] = X[66] = X[67] = .08; break; }
+    case 'face': R(.135, 1.645, .02, g, 0, 0, -1, .5); lean(X, 2, 0, -.34 * g, .06 * s(t * 5) * g); lean(X, 1, 0, -.10 * g, 0); X[66] = .25; X[67] = .2; break;
+    case 'cry': { const w = s(t * 7) * .02; lean(X, 1, 0, (-.20 + w) * g, 0); lean(X, 2, 0, -.30 * g, 0); L(.14, 1.61 + w, -.045, g, 0, .1, -1, -.7); R(.14, 1.61 - w, .045, g, 0, .1, -1, .7); X[64] = X[65] = X[66] = X[67] = 1.3; break; }
+    case 'sit': if (u < 1) at(X, 'floorIn', u); else loop(X, 'floor', t); X[60] = X[62] = 0; O.lift = 0; break;
+    case 'zombie': if (p.v > .1) gait(X, Math.max(.5, p.v), p.ph, 'woozy'); else loop(X, 'zomI', t); break;
+    default: return false;
+  }
+  return true;
+}
+/** how a body carries itself: bent with age, rolling with weight, swaying */
+export function style(X, p) {
+  const g = p.gait, b = p.bd, m = clamp(Math.abs(p.v) / 1.1, 0, 1), c = cos(p.ph) * m, a = b[11]; if (a) { lean(X, 3, 0, 0, a); lean(X, 5, 0, 0, -a); } if (b[10] > .035) { const w = (b[10] - .03) * 2.0; lean(X, 7, 0, 0, w); lean(X, 10, 0, 0, -w); bend(X, 9, 0, 0, -w); bend(X, 12, 0, 0, w); }
+  if (g === 'old') { lean(X, 0, 0, -.07, 0); lean(X, 1, 0, -.30, 0); lean(X, 2, 0, .30, 0); lean(X, 7, 0, .16, 0); lean(X, 10, 0, .16, 0); bend(X, 8, 0, -.22, 0); bend(X, 11, 0, -.22, 0); } else if (g === 'fat') { lean(X, 0, 0, .06, .12 * c); lean(X, 1, 0, .02, -.09 * c); } else if (g === 'wide') { lean(X, 0, 0, .02, .05 * c); lean(X, 1, 0, 0, -.04 * c); } else if (g === 'buff') { lean(X, 1, -.06 * sin(p.ph) * m, .05, 0); } else if (g === 'sway') { lean(X, 0, 0, 0, .085 * c); lean(X, 1, 0, .04, -.075 * c); } else if (g === 'slouch') { lean(X, 1, 0, -.13, 0); lean(X, 2, 0, .14, 0); }
+  const i = p.item; if (i && !p.arm) { const r = i.side ?? 1, u = r ? 5 : 3, k = r ? 1 : -1; if (i.at === 'hang') { loop(Z, 'stand', 0); arms(X, Z, .8, r ? 1 : -1); X[CURL + r * 2] = X[CURL + 1 + r * 2] = 1.35; } else if (i.at === 'up' || i.at === 'balloon') { put(X, u, 0, .50, k * .45); put(X, u + 1, 0, 1.35, 0); X[CURL + r * 2] = .9; X[CURL + 1 + r * 2] = .8; } else if (i.at === 'cane') { const f = sin(p.ph) * m; put(X, 5, 0, .36 - .18 * f, .45); put(X, 6, 0, .50 - .12 * f, 0); X[CURL + 2] = X[CURL + 3] = 1.2; } else if (i.at === 'sack') { put(X, 5, 0, -.25, .2); put(X, 6, 0, 2.2, 0); } }
+}
+export { euler, mix, make, lean, bend, UP, ABS, CURL };
