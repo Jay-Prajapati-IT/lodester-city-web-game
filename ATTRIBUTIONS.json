@@ -1,6 +1,6 @@
 {
  "game": "Lodestar City",
- "note": "Free models, movements, fonts and libraries used in the game. Everything not listed here (town, vehicles, animals of the farm, effects, sounds, game code) was made for this game.",
+ "note": "Free models, movements, sounds, voices, fonts and libraries used in the game. Everything not listed here (town, vehicles, animals of the farm, rides, posters, boats, engine sounds, music, effects, game code) was made for this game.",
  "items": [
   {
    "title": "Adventurer (Ultimate Modular Men Pack)",
@@ -195,6 +195,48 @@
    "license": "free to use, see mocap.cs.cmu.edu",
    "source": "http://mocap.cs.cmu.edu",
    "used": "dance and stunt movements"
+  },
+  {
+   "title": "Impact Sounds, RPG Audio, Interface Sounds, Sci-fi Sounds, Digital Audio, Music Jingles",
+   "author": "Kenney",
+   "license": "CC0 1.0",
+   "source": "https://kenney.nl",
+   "used": "steps, hits, doors, coins, menus, lasers and jingles, trimmed and levelled"
+  },
+  {
+   "title": "Sound recordings from OpenGameArt",
+   "author": "several authors on OpenGameArt, collected in the package game-sound-effects",
+   "license": "CC0 1.0",
+   "source": "https://opengameart.org",
+   "used": "animals, creatures, whip, splashes, shots, crowd, weather"
+  },
+  {
+   "title": "Sound recordings from Freesound (only the CC0 clips of the FSD50K collection)",
+   "author": "several authors on Freesound, collected in the package game-sound-effects",
+   "license": "CC0 1.0",
+   "source": "https://freesound.org",
+   "used": "tyres, fireworks, drips, snoring, owls and other small sounds"
+  },
+  {
+   "title": "FastMotion SFX",
+   "author": "fastmotion contributors",
+   "license": "CC0 1.0",
+   "source": "https://github.com/tahavsn/fastmotion",
+   "used": "money, clicks and small fanfares"
+  },
+  {
+   "title": "Kokoro-82M (speech model)",
+   "author": "hexgrad",
+   "license": "Apache 2.0",
+   "source": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "used": "made all spoken lines beforehand. Only the finished recordings are in the game"
+  },
+  {
+   "title": "kokoro-onnx",
+   "author": "thewh1teagle",
+   "license": "MIT",
+   "source": "https://github.com/thewh1teagle/kokoro-onnx",
+   "used": "ran the speech model while the game was made. Not part of the game"
   },
   {
    "title": "three.js",

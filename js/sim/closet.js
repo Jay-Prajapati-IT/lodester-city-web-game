@@ -31,6 +31,7 @@ export const OUTFITS = [
   o('Strike team', 0, ['mswat', 'mswat', 'mswat', 'mswat'], pal('#cf9a72', '#17120f', '#23272e', '#2b3038', '#141519', { 6: '#2b3038', 7: '#4d535c', 9: '#17181c', 12: '#23272e', 13: '#0f1013', 14: '#1a1b20' }), { suit: 'swat', bulk: 'muscle', iris: 0, gait: 'buff', sc: 1.03 }),
   o('Beach day', 0, ['mbeach', 'mbeach', 'mbeach', 'mbeach'], pal('#cf9a72', '#5a3b24', '#cf9a72', '#c9485b', '#cf9a72', { 6: '#f1ede2', 9: '#e9e6df', 11: '#b98762' }), { suit: 'beachm', bulk: 'muscle', fl: FL.bare, wear: ['shades'], pat: 8, iris: 4 }),
   o('Beach queen', 1, ['wlong', 'wtee', 'wtee', 'wdress'], pal('#cf9a72', '#a6763f', '#a3202f', '#a3202f', '#cf9a72', { 6: '#f1ede2', 11: '#b98762' }), { suit: 'beachw', bulk: 'hourglass', fl: FL.bikini | FL.makeup, gait: 'sway', iris: 4, voice: 1.3 }),
+  o('Gold suit', 0, ['mbald', 'msuit', 'msuit', 'msuit'], pal('#cf9a72', '#17120f', '#e8b51f', '#e8b51f', '#f1f0ec', { 6: '#17120f', 7: '#17120f', 13: '#ffe08a' }), { suit: 'jay', bulk: 'fit', wear: ['ring', 'shades'], fl: FL.metal, gait: 'buff', iris: 0 }),
 ];
 void hex; void K;
 /** what the crates call them */

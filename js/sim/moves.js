@@ -5,10 +5,10 @@ import * as P from './pose.js';
 import { elbow } from './gait.js';
 const { set, add, idle, walk } = P, PI = Math.PI, sin = Math.sin, cos = Math.cos, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 /** notes for one body: lift 1 = stand on the lower foot, 0 = keep the height; m = tip matrix; hip = height of the hips when tipped */
-export const O = { up: 0, lift: 1, m: null, hip: 0, dy: 0, ry: 0, hl: null, hr: null, fl: null, fr: null, kn: 0 };
+export const O = { up: 0, lift: 1, m: null, hip: 0, dy: 0, ry: 0, hl: null, hr: null, fl: null, fr: null, kn: 0, palm: 0 };
 const buf = [...Array(4)].map(() => new Float32Array(8)); const put = (i, x, y, z, w = 1, g = 0, px = 0, py = 0, pz = 0) => { const b = buf[i]; b[0] = x; b[1] = y; b[2] = z; b[3] = w; b[4] = g; b[5] = px; b[6] = py; b[7] = pz; return b; };
 export const HL = (...a) => { O.hl = put(0, ...a); }, HR = (...a) => { O.hr = put(1, ...a); }, FL = (...a) => { O.fl = put(2, ...a); }, FR = (...a) => { O.fr = put(3, ...a); };
-export const clear = () => { O.up = 0; O.lift = 1; O.m = null; O.hip = 0; O.dy = 0; O.ry = 0; O.hl = O.hr = O.fl = O.fr = null; return O; };
+export const clear = () => { O.up = 0; O.lift = 1; O.m = null; O.hip = 0; O.dy = 0; O.ry = 0; O.hl = O.hr = O.fl = O.fr = null; O.palm = 0; return O; };
 const G = [[.36, 1.40, -.11], [.25, 1.37, .13]]; // guard
 /** out quickly, a short stay, back again */
 const jabE = (k, a = .34, b = .50) => k < a ? sm(k / a) : k < b ? 1 : 1 - sm((k - b) / (1 - b));
@@ -16,7 +16,8 @@ function stance(T, t, wide = 1) { set(T, 0, -.34, -.05, 0); set(T, 1, -.06, -.10
 export const guard = (T, t) => { stance(T, t); const b = .022 * sin(t * 6.2); HL(G[0][0] + b * .6, G[0][1] + b, G[0][2]); HR(G[1][0], G[1][1] - b, G[1][2]); };
 /** all the ways to hit something. T length, hit moment, r reach, f force, up lift, st: how far you step in */
 export const STRIKE = { jab: { T: .36, hit: .12, r: 1.28, f: 1, st: 1.5 }, cross: { T: .42, hit: .15, r: 1.34, f: 1.3, st: 1.9 }, upper: { T: .60, hit: .25, r: 1.24, f: 2.4, up: 5.2, st: 1.7 }, kick: { T: .58, hit: .24, r: 1.62, f: 1.9, up: 2.6, kick: 1, st: 1.4 }, spin: { T: .62, hit: .26, r: 1.68, f: 2.7, up: 3.6, kick: 1, st: 1.8 }, fly: { T: .62, hit: .06, r: 1.60, f: 2.6, up: 3.2, kick: 1, st: 0, air: 1, stay: .34 }, bonk: { T: .55, hit: .26, r: 1.45, f: .9, st: .8 }, slap: { T: .42, hit: .17, r: 1.2, f: .8, st: .9 }, belly: { T: .50, hit: .22, r: 1.25, f: 2.2, up: 3.0, st: 2.6 }, bread: { T: .60, hit: .28, r: 2.1, f: 2.3, up: 3.4, st: 1.4 },
-  bat: { T: .60, hit: .25, r: 1.95, f: 3.3, up: 3.8, st: 1.4, arm: 1 }, bat2: { T: .66, hit: .30, r: 1.95, f: 4.2, up: 5.0, st: 1.6, arm: 1 }, cut: { T: .48, hit: .18, r: 1.95, f: 3.6, up: 1.4, st: 1.7, arm: 1, cut: 1 }, cut2: { T: .56, hit: .23, r: 2.0, f: 4.4, up: 2.2, st: 1.7, arm: 1, cut: 1 }, stab: { T: .38, hit: .13, r: 1.45, f: 2.3, st: 1.9, arm: 1, cut: 1 } };
+  bat: { T: .60, hit: .25, r: 1.95, f: 3.3, up: 3.8, st: 1.4, arm: 1 }, bat2: { T: .66, hit: .30, r: 1.95, f: 4.2, up: 5.0, st: 1.6, arm: 1 }, cut: { T: .48, hit: .18, r: 1.95, f: 3.6, up: 1.4, st: 1.7, arm: 1, cut: 1 }, cut2: { T: .56, hit: .23, r: 2.0, f: 4.4, up: 2.2, st: 1.7, arm: 1, cut: 1 }, stab: { T: .38, hit: .13, r: 1.45, f: 2.3, st: 1.9, arm: 1, cut: 1 },
+  lash: { T: .58, hit: .24, r: 1.6, f: 2.0, up: 2.0, st: .5, arm: 1 }, lash2: { T: .66, hit: .28, r: 1.6, f: 2.0, up: 2.4, st: .4, arm: 1 }, chuck1: { T: .27, hit: .10, r: 1.75, f: 1.5, st: 1.6, arm: 1 }, chuck2: { T: .27, hit: .10, r: 1.75, f: 1.6, st: 1.6, arm: 1 }, chuck3: { T: .46, hit: .20, r: 1.9, f: 4.2, up: 5, st: 1.8, arm: 1 }, fslap: { T: .44, hit: .17, r: 1.95, f: 1.9, up: 2, st: 1.4, arm: 1 }, pop: { T: .44, hit: .09, r: 1.3, f: 3, up: 4, st: .2, arm: 1 }, squash: { T: .66, hit: .30, r: 1.9, f: 3, up: 1, st: 1.4, arm: 1 }, wide: { T: .74, hit: .32, r: 2.4, f: 4.4, up: 4.6, st: 1.0, arm: 1 }, yo: { T: .34, hit: .10, r: 1.2, f: 1.5, st: 0, arm: 1 }, fling: { T: .50, hit: .20, r: 1.2, f: 2, st: .3, arm: 1 } };
 export function strike(T, kind, k, t) {
   stance(T, t); const g0 = G[0], g1 = G[1]; let e;
   switch (kind) {

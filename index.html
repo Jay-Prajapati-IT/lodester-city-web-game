@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <title>Lodestar City</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="claude:search" content="Lodestar City, an open-world 3D game in a stylised island town, for teens and grown-ups. Drive cars, motorbikes, a bus, a monster truck, an ambulance or the fire engine with its water cannon. Fight with fists, bat, blade and more than twenty weapons without reloading, aim over the shoulder with a red dot or through a sniper scope with zoom, and choose what you carry in a loadout. Stop the Crows gang, run from the police, sit in a real jail and break out. Help hurt people, carry them to hospital, put out fires that spread. Flirt, slow dance and kiss at the beach bar, get married, and have up to six people with you: they ride on the bonnet, climb, fly and fight with you. Open rooftop chests with more than a hundred different finds: a dragon, a T-Rex, battle suits, a ghost, a wish spirit, giant size, super speed. Blood can be switched off. Free models by Quaternius and KayKit. Keyboard, mouse, touch and gamepad.">
+<meta name="claude:search" content="Lodestar City, an open-world 3D game in a stylised island town, for teens and grown-ups. Drive cars, motorbikes, a bus, a monster truck, an ambulance or the fire engine with its water cannon. Fight with fists, bat, blade and more than twenty weapons without reloading, aim over the shoulder with a red dot or through a sniper scope with zoom, and choose what you carry in a loadout. Stop the Crows gang, run from the police, sit in a real jail and break out. Help hurt people, carry them to hospital, put out fires that spread. Flirt, slow dance and kiss at the beach bar, get married, and have up to twelve people with you: they ride on the bonnet, climb, fly, fight with you, hold hands and pull you out of a patrol car. Take a date to Comet Park, a theme park with a roller coaster. Open rooftop chests with more than a hundred different finds: a dragon, a T-Rex, battle suits, a ghost, a wish spirit, giant size, super speed. Blood can be switched off. Free models by Quaternius and KayKit. Keyboard, mouse, touch and gamepad.">
 <meta name="theme-color" content="#0b0e13">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b2333'/%3E%3Cpath d='M32 7l6.6 17.4L56 32l-17.4 7.6L32 57l-6.6-17.4L8 32l17.4-7.6z' fill='%23ffc921'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/j-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/j-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/j-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/j-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/j-180.png">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.min.js","three/addons/libs/meshopt_decoder.module.js":"./lib/meshopt_decoder.module.js"}}</script>
 </head>
@@ -44,14 +48,17 @@
     <div id="shop" hidden><h3></h3><div id="goods"></div></div>
     <div id="ask" hidden><h3></h3><div id="ahearts" hidden><i></i><i></i><i></i></div><p></p><div id="aopts"></div></div>
     <div id="prompt" hidden><kbd></kbd><span></span><kbd class="g2" hidden>G</kbd><span class="g2" hidden></span></div></div>
+  <aside id="find" hidden role="status"></aside>
+  <div id="tip" hidden role="status"></div>
   <div id="big" role="status"></div>
   <div id="toasts" role="status"></div>
 </div>
+<div id="flash" aria-hidden="true"></div>
 <div id="fade" aria-hidden="true"></div>
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
   <div class="pads drive"><button type="button" data-hold="fire" class="s" id="hoseb" hidden>Water</button><button type="button" data-hold="horn" class="s">Horn</button><button type="button" data-hold="hb" class="s">Drift</button><button type="button" data-hold="brake" class="ped">Brake</button><button type="button" data-hold="gas" class="ped go">Gas</button></div>
-  <div class="pads fly"><button type="button" data-hold="down" class="s">Down</button><button type="button" data-hold="fire" class="ped">Shoot</button><button type="button" data-hold="jump" class="ped go">Up</button></div>
+  <div class="pads fly"><button type="button" data-tap="act2" class="s">Shield</button><button type="button" data-hold="rockets" class="s">Rockets</button><button type="button" data-hold="down" class="s">Down</button><button type="button" data-hold="fire" class="ped">Shoot</button><button type="button" data-hold="jump" class="ped go">Up</button></div>
   <div class="pads foot"><button type="button" data-tap="sit" class="s">Sit</button><button type="button" data-tap="lie" class="s">Lie</button><button type="button" data-tap="flip" class="s">Flip</button><button type="button" data-tap="kick" class="ped">Kick</button><button type="button" data-tap="punch" class="ped">Punch</button><button type="button" data-hold="jump" class="ped go">Jump</button></div>
   <button type="button" id="act" class="act">Get in</button><button type="button" id="act2" class="act two" hidden></button>
 </div>
@@ -65,15 +72,16 @@
   <div class="sheet">
     <header><h2>Loadout</h2><p>Pick what you carry. Nothing ever runs out.</p><button type="button" class="big sm" id="kitclose">Back to town</button></header>
     <div class="kcols">
-      <div><h3>Weapons <span id="kpack"></span></h3><div id="karms"></div></div>
-      <div><h3>Gear</h3><div id="kgear"></div><h3>Finds</h3><div id="kitems"></div><h3>Your people <span id="kcount"></span></h3><div id="kgang"></div><h3>Clothes</h3><div id="kfits"></div></div>
+      <div><h3>Weapons <span id="kpack"></span></h3><div id="kinfo" hidden></div><div id="karms"></div></div>
+      <div><h3>Gear</h3><div id="kgear"></div><h3>Finds</h3><div id="kitems"></div><h3>Your people <span id="kcount"></span></h3><div id="kgang"></div><h3>Clothes</h3><div id="kwear" hidden></div><div id="kfits"></div></div>
     </div>
+    <h3>Notebook <span id="kbookn"></span></h3><div id="kbook"></div>
   </div>
 </section>
 <section id="start">
   <div class="logo" aria-label="Lodestar City"><span>Lodestar</span><span>City</span></div>
-  <p class="tag">One island, no plan. Drive it, climb it, fly over it, and bring six friends.</p>
-  <div id="load"><div class="road"><i></i></div><span id="msg">Building the town</span></div>
+  <p class="tag">One island, no plan. Drive it, climb it, fly over it, and bring all your friends.</p>
+  <div id="load"><div class="road"><i></i></div><span id="msg">Building the town</span><p id="ltip"></p></div>
   <div id="go" hidden><button type="button" id="play" class="big">Play</button>
     <dl class="keys" id="keys"></dl></div>
 </section>
@@ -87,12 +95,15 @@
         <h3>Car radio</h3><div class="row"><button type="button" class="sq" id="rprev" aria-label="Previous station">&lsaquo;</button><b id="station"></b><button type="button" class="sq" id="rnext" aria-label="Next station">&rsaquo;</button></div>
         <h3>Picture</h3><div class="seg" id="qual" role="radiogroup" aria-label="Picture quality"><button type="button" role="radio" data-q="low">Light</button><button type="button" role="radio" data-q="mid">Medium</button><button type="button" role="radio" data-q="high">Rich</button></div>
         <h3>Weather</h3><div class="seg" id="sky" role="radiogroup" aria-label="Weather"><button type="button" role="radio" data-w="auto">Changing</button><button type="button" role="radio" data-w="sun">Sunny</button><button type="button" role="radio" data-w="rain">Rainy</button></div>
+        <h3>Tips</h3><div class="seg" id="tipsw" role="radiogroup" aria-label="Tips"><button type="button" role="radio" data-t="1">On</button><button type="button" role="radio" data-t="0">Off</button></div>
         <h3>Blood</h3><div class="seg" id="gore" role="radiogroup" aria-label="Blood"><button type="button" role="radio" data-g="1">On</button><button type="button" role="radio" data-g="0">Off</button></div>
         <h3>Time and sound</h3><div class="row"><button type="button" class="chip" id="skip">Skip a few hours</button><button type="button" class="chip" id="mute2" aria-pressed="false">Mute</button></div>
+        <h3>Volume</h3><input type="range" id="vol" min="0" max="1.4" step="0.05" value="1" aria-label="Volume">
+        <h3>Spoken voices</h3><div class="seg" id="talk" role="radiogroup" aria-label="Spoken voices"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div>
         <h3>Look speed</h3><input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="1" aria-label="Look speed">
         <h3>Controls</h3><dl class="keys" id="keys2"></dl>
         <button type="button" class="plain" id="unstick">Put me back on the road</button><br><button type="button" class="plain" id="fresh"></button>
-        <p class="cred">People, weapons, creatures and many movements are free models by Quaternius, with more movements by KayKit and the CMU motion capture database. Five of the women are CC BY 3.0, the rest is CC0. The full list is in CREDITS.md.</p>
+        <p class="cred">People, weapons, creatures and many movements are free models by Quaternius, with more movements by KayKit and the CMU motion capture database. Five of the women are CC BY 3.0, the rest is CC0. Voices are spoken by the free Kokoro voice model. Sounds are CC0 recordings from Kenney, OpenGameArt and Freesound. The full list is in CREDITS.md.</p>
       </div>
     </div>
   </div>

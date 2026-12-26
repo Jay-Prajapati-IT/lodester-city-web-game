@@ -10,7 +10,7 @@ export class Goons {
   /** one of them */
   mk(x, z, gun, boss) {
     const g = this.g, R = g.R, big = !boss && R() < .22, lk = role(R, 'goon', boss, big);
-    const p = new Person(x, z, 0, R, lk); p.role = 'goon'; p.keep = 1; p.arm = gun; p.boss = boss ? 1 : 0; p.y = g.W.height(x, z, 1.5); p.hp = p.hpm = boss ? 24 : big ? 8.5 : 5.6; p.str = boss ? 1.7 : 1.2; p.sd = R() < .5 ? 1 : -1; p.name = boss ? 'Magpie' : R.pick(['Rook', 'Raven', 'Ash', 'Soot', 'Rust', 'Slim', 'Wire', 'Nails', 'Dutch', 'Mags']); g.people.list.push(p); return p;
+    const p = new Person(x, z, 0, R, lk); p.role = 'goon'; p.keep = 1; p.arm = gun; p.boss = boss ? 1 : 0; p.heavy = boss || big ? 1 : 0; p.y = g.W.height(x, z, 1.5); p.hp = p.hpm = boss ? 24 : big ? 8.5 : 5.6; p.str = boss ? 1.7 : 1.2; p.sd = R() < .5 ? 1 : -1; p.name = boss ? 'Magpie' : R.pick(['Rook', 'Raven', 'Ash', 'Soot', 'Rust', 'Slim', 'Wire', 'Nails', 'Dutch', 'Mags']); g.people.list.push(p); return p;
   }
   /** a crew turns up round somebody */
   start(near) {

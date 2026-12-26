@@ -1,8 +1,8 @@
 # Credits
 
-Lodestar City uses free models, movements, fonts and libraries by these people. Thank you!
+Lodestar City uses free models, movements, sounds, voices, fonts and libraries by these people. Thank you!
 
-Everything that is not listed here was made for this game: the town, the vehicles, the farm animals, the effects, the sounds and the game itself.
+Everything that is not listed here was made for this game: the town, the vehicles, the farm animals, Comet Park and its rides, the boats, the posters, the engine sounds, the music, the effects and the game itself.
 
 | Title | Author | Licence | Where from | Used for |
 |---|---|---|---|---|
@@ -33,6 +33,12 @@ Everything that is not listed here was made for this game: the town, the vehicle
 | Universal Animation Library 1 and 2 (Standard) | Quaternius | CC0 1.0 | https://quaternius.com | walking, running, sitting, driving, fighting and talking movements |
 | Adventurers Character Pack (movements) | Kay Lousberg (KayKit) | CC0 1.0 | https://kaylousberg.com | some fighting, lying and sitting movements |
 | CMU Graphics Lab Motion Capture Database | Carnegie Mellon University, mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Packed for reuse by Keijiro Takahashi (jp.keijiro.cmu-mocap) | free to use, see mocap.cs.cmu.edu | http://mocap.cs.cmu.edu | dance and stunt movements |
+| Impact Sounds, RPG Audio, Interface Sounds, Sci-fi Sounds, Digital Audio, Music Jingles | Kenney | CC0 1.0 | https://kenney.nl | steps, hits, doors, coins, menus, lasers and jingles, trimmed and levelled |
+| Sound recordings from OpenGameArt | several authors on OpenGameArt, collected in the package game-sound-effects | CC0 1.0 | https://opengameart.org | animals, creatures, whip, splashes, shots, crowd, weather |
+| Sound recordings from Freesound (only the CC0 clips of the FSD50K collection) | several authors on Freesound, collected in the package game-sound-effects | CC0 1.0 | https://freesound.org | tyres, fireworks, drips, snoring, owls and other small sounds |
+| FastMotion SFX | fastmotion contributors | CC0 1.0 | https://github.com/tahavsn/fastmotion | money, clicks and small fanfares |
+| Kokoro-82M (speech model) | hexgrad | Apache 2.0 | https://huggingface.co/hexgrad/Kokoro-82M | made all spoken lines beforehand. Only the finished recordings are in the game |
+| kokoro-onnx | thewh1teagle | MIT | https://github.com/thewh1teagle/kokoro-onnx | ran the speech model while the game was made. Not part of the game |
 | three.js | three.js authors | MIT | https://threejs.org | drawing library |
 | meshoptimizer | Arseny Kapoulkine | MIT | https://github.com/zeux/meshoptimizer | unpacking the models |
 | Barlow Condensed | Jeremy Tribby | SIL Open Font License 1.1 | https://github.com/jpt/barlow | text on the screen |

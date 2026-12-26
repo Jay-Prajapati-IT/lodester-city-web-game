@@ -16,6 +16,8 @@ void main() {
   vec3 p = uMn + aP.xyz * uEx, b0 = p, n = octN(aN); int g = int(aA.y * 255. + .5); float fat = T(74).a, mus = T(75).a, cur = T(76).a, hs = T(77).a, wh = 0.;
   int B[4]; for (int i = 0; i < 4; i++) { B[i] = int(aB[i] * 255. + .5); if (B[i] == 2) wh += aW[i]; else if (B[i] == 14) wh += aW[i] * .4; }
   p += aF.xyz * .30 * fat + vec3(aF.w, aG.xy) * .08 * mus + vec3(aG.zw, aH.x) * .10 * cur;
+  // a round belly rests on the legs when its owner sits down
+  if (fat > .25 && b0.y < 1.12 && abs(b0.z) < .42 && g != 8 && g != 9 && g != 10) { int L = b0.z < 0. ? 21 : 30; vec3 u0 = vec3(T(0).y, T(1).y, T(2).y), u1 = vec3(T(L).y, T(L + 1).y, T(L + 2).y); float sit = clamp(1.05 - dot(u0, u1) / max(length(u0) * length(u1), 1e-4), 0., 1.), wb = 0.; for (int i = 0; i < 4; i++) if (B[i] < 2 || B[i] == 13) wb += aW[i]; float top = 1.03 + .055 * fat; if (p.y < top) { float k = sit * min(wb, 1.); p.xz *= 1. - k * clamp((top - p.y) / .16, 0., 1.) * min(.10 + .09 * fat, .24); p.y = mix(p.y, top + (p.y - top) * .16, k * smoothstep(-.09, .03, b0.x)); } }
 #ifndef DEPTH
   n = normalize(mix(n, octN(aH.yz), clamp(fat, 0., 1.)));
   if (wh > .5) { vec3 r = normalize(p - vec3(-.005, 1.625, 0.)); if (g < 2) n = normalize(mix(n, r, .42)); else if (g == 2) n = normalize(mix(n, r, .30)); }

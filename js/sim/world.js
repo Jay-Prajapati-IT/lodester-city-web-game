@@ -3,7 +3,7 @@ import { clamp, lerp, sstep, Grid, Path } from './util.js';
 import { Solid } from './solid.js';
 export const STREET = 0, PAVE = 1, GRASS = 2, SAND = 3, WOOD = 4, SOIL = 5, POOL = 6, WATER = 7;
 const RAD = (x, z, R, r) => { const px = x - (R[0] + R[1]) / 2, pz = z - (R[2] + R[3]) / 2, q = px < 0 ? (pz < 0 ? r[0] : r[3]) : (pz < 0 ? r[1] : r[2]), qx = Math.abs(px) - (R[1] - R[0]) / 2 + q, qz = Math.abs(pz) - (R[3] - R[2]) / 2 + q; return Math.min(Math.max(qx, qz), 0) + Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - q; };
-const Q = { x: 0, z: 0, nx: 0, nz: 0, lx: 0, lz: 0 };
+const Q = { x: 0, z: 0, nx: 0, nz: 0, lx: 0, lz: 0 }, Q2 = { x: 0, z: 0, nx: 0, nz: 0, lx: 0, lz: 0 };
 export class World {
   constructor(rec) {
     this.mesh = new Solid(); const P = this.plan = {}; for (const r of rec) Object.assign(P, r);
@@ -37,8 +37,11 @@ export class World {
     for (const r of this.ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.c + dz * r.s, v = -dx * r.s + dz * r.c; if (u > -r.L / 2 && u < r.L / 2 && Math.abs(v) < r.w / 2) { const q = lerp(r.y0, r.y1, u / r.L + .5); if (q <= lim && q > h) h = q; } }
     return h;
   }
+  /** little platforms on the roofs of the homes */
+  setTops(L) { this.tops = new Grid(8); for (const t of L) this.tops.add(t, t.x - 1.6, t.z - 1.6, t.x + 1.6, t.z + 1.6); }
+  topAt(x, z, y) { let h = -99; const L = this.tops.at(x, z); if (L) for (const t of L) { const dx = x - t.x, dz = z - t.z; if (t.y < y && t.y > h && Math.abs(dx * t.c + dz * t.s) < t.hx && Math.abs(-dx * t.s + dz * t.c) < t.hz) h = t.y; } return h; }
   /** best footing including roofs, awnings and balconies */
-  ground(x, z, y = 0) { const h = this.height(x, z, y); if (!this.mesh.ready || y < h - .3) return h; const f = this.mesh.floor(x, z, y + .12); return f > h ? f : h; }
+  ground(x, z, y = 0) { const h = this.height(x, z, y); if (!this.mesh.ready || y < h - .3) return h; let f = this.mesh.floor(x, z, y + .12); if (this.tops && y > h + 2.4) { const t = this.topAt(x, z, y + .3); if (t > f) f = t; } return f > h ? f : h; }
   /** is somebody at height y here standing on a building? */
   roof(x, z, y) { if (!this.mesh.ready) return false; const b = this.base(x, z); if (y < b + 1.05) return false; const f = this.mesh.floor(x, z, y + .35); return f > b + 1 && y - f < 1.1; }
   onDeck(x, z) { for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return true; return false; }
@@ -64,6 +67,12 @@ export class World {
   }
   /** wedged in somewhere (thrown behind a table, say): the nearest spot on this side of the wall with room to stand */
   ease(p, r = .27, tall = 1.70, knee = .42) { const M = this.mesh, q = { x: 0, z: 0, lx: 0, lz: 0 }, x0 = p.x, z0 = p.z; for (let d = 0; d < 1.9; d += .11) for (let i = 0; i < (d ? 14 : 1); i++) { const a = i * .4488 + d * 3, x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d; q.x = q.lx = x; q.z = q.lz = z; if (M.clear(q, r, p.y + knee, p.y + tall) === 2 || Math.hypot(q.x - x, q.z - z) > .3) continue; const X = q.x, Z = q.z; q.lx = X; q.lz = Z; if (M.clear(q, r, p.y + knee, p.y + tall) !== 0) continue; if (Math.abs(this.ground(X, Z, p.y + .5) - p.y) > .7) continue; if (Math.hypot(X - x0, Z - z0) > .05 && (M.free(x0, p.y + tall * .6, z0, X, p.y + tall * .6, Z) < 1 || M.free(x0, p.y + tall - .08, z0, X, p.y + tall - .08, Z) < 1)) continue; p.x = X; p.z = Z; return true; } return false; }
+  /** room for a body of radius r and height tall right here, on level ground? */
+  roomy(X, Y, Z, r, tall, wet) { const M = this.mesh, q = Q2; if (!wet && this.water(X, Z) > -90 && this.water(X, Z) > Y - .2) return false; for (let k = 0; k < 8; k++) { const a = k * .7854, y = this.ground(X + Math.cos(a) * r * .8, Z + Math.sin(a) * r * .8, Y + .7); if (Math.abs(y - Y) > (r > 1 ? .7 : .45)) return false; } if (!M.ready) { q.x = X; q.z = Z; return !this.push(q, r, Y + .1, tall); } q.x = q.lx = X; q.z = q.lz = Z; if (M.clear(q, r, Y + .5, Y + tall) !== 0) return false; return !M.within(X, Y + 1, Z); }
+  /** a free place to stand near (x, y, z), on the same floor and on the same side of the walls. o.a: the best direction, o.eye: from where it should be seen, o.d0/o.d1: how far, o.ok: one more test. null when there is none */
+  spot(x, y, z, r, tall, o = {}) {
+    const M = this.mesh, d0 = o.d0 ?? r + .8, d1 = o.d1 ?? 8, E = o.eye; let b = null, bs = 1e9; for (let d = d0; d <= d1; d += .75) { if (b && (d - d0) * .8 > bs) break; for (let i = 0; i < 16; i++) { const da = ((i & 1 ? 1 : -1) * ((i + 1) >> 1)) * .3927, a = (o.a || 0) + da, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; let s = (d - d0) * .8 + Math.abs(da) * .9; if (s >= bs) continue; const Y = this.ground(X, Z, y + .7); if (Math.abs(Y - y) > (o.dy ?? .7)) continue; if (o.ok && !o.ok(X, Y, Z)) continue; if (!this.roomy(X, Y, Z, r, tall, o.wet)) continue; if (M.ready && !o.through && M.free(x, y + 1.1, z, X, Y + Math.min(1.1, tall * .7), Z) < 1) continue; if (E && M.ready && M.free(E.x, E.y, E.z, X, Y + tall * .6, Z) < 1) s += 9; if (s < bs) { bs = s; b = { x: X, y: Y, z: Z, seen: s < 9 }; } } } return b;
+  }
   /** the same for a longer way, in small steps */
   walk(p, dx, dz, r, tall, knee) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .12)); let hit = false; const X = p.x, Z = p.z; for (let i = 0; i < n; i++) { const ox = p.x, oz = p.z; p.x += dx / n; p.z += dz / n; if (this.fit(p, ox, oz, r, tall, knee)) hit = true; } if (hit) { if (!(p.nofit > 0)) { p.nofit = 0; p.nfw = 0; p.nfx = X; p.nfz = Z; } p.nfw += Math.hypot(dx, dz); if (++p.nofit > 44) { p.nofit = 0; if (p.nfw > .02 && Math.hypot(p.x - p.nfx, p.z - p.nfz) < p.nfw * .22) this.ease(p, r, tall, knee); } } else p.nofit = 0; return hit; }
   /** inside the outline of a house? */
@@ -79,6 +88,6 @@ export class World {
       if (t0 < t1 && t0 < best && (t0 > 1e-6 || !this.skipIn)) best = t0;
     }); return best;
   }
-  district(x, z) { const O = this.plan.out, L = this.plan.places; if (L) { if (L.farm && x > -43 && x < 63 && z < -209.5 && z > -246) return 'Buttercup Farm'; if (L.police && Math.hypot(x - L.police.door[0], z - L.police.door[1]) < 15 || L.police && x > L.police.yard[0] - 22 && x < L.police.yard[1] + 1 && z > L.police.yard[2] && z < L.police.yard[3] + 1) return 'Police Station'; } if (RAD(x, z, O.r, O.rad) > 0) return z > 200 ? (x > 24 && x < 68 && z > 215 ? 'Anchor Pier' : 'Sunny Sands') : z < -196 && x < -250 ? 'Lighthouse Point' : 'Seaside Walk'; const k = this.cell(x, z), b = k < 0 ? -1 : this.blockAt[k]; if (b < 0) return null; return NAMES[this.plan.blocks[b].id] || ({ h: 'Maple Hills', t: 'Downtown', o: 'Old Town' })[this.plan.blocks[b].id[0]]; }
+  district(x, z) { const O = this.plan.out, L = this.plan.places; if (L) { if (L.farm && x > -43 && x < 63 && z < -209.5 && z > -246) return 'Buttercup Farm'; if (L.police && Math.hypot(x - L.police.door[0], z - L.police.door[1]) < 15 || L.police && x > L.police.yard[0] - 22 && x < L.police.yard[1] + 1 && z > L.police.yard[2] && z < L.police.yard[3] + 1) return 'Police Station'; const J = L.comet; if (J && x > J.box[0] && x < J.box[2] + 4 && z > J.box[1] && z < J.box[3]) return 'Comet Park'; } if (RAD(x, z, O.r, O.rad) > 0) return z > 200 ? (x > 24 && x < 68 && z > 215 ? 'Anchor Pier' : 'Sunny Sands') : z < -196 && x < -250 ? 'Lighthouse Point' : 'Seaside Walk'; const k = this.cell(x, z), b = k < 0 ? -1 : this.blockAt[k]; if (b < 0) return null; return NAMES[this.plan.blocks[b].id] || ({ h: 'Maple Hills', t: 'Downtown', o: 'Old Town' })[this.plan.blocks[b].id[0]]; }
 }
 const NAMES = { park: 'Linden Park', mall: 'Big Basket Market', yard: 'The Stunt Yard', field: 'Stadium Field', fuel: 'Fizz Fuel', plaza: 'Clock Plaza', fun: 'The Funfair' };
